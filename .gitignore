@@ -1,0 +1,47 @@
+# macOS
+.DS_Store
+._*
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Python / worker
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
+*.egg-info/
+dist/
+build/
+tmp_run/
+
+# Node / Expo / mobile
+node_modules/
+.expo/
+.expo-shared/
+web-build/
+ios/
+android/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+coverage/
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Supabase
+supabase/.branches/
+supabase/.temp/
