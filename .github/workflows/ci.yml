@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  worker:
+    name: Worker (Python lint, typecheck, tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --group dev
+      - name: Lint (ruff)
+        run: uv run ruff check src tests
+      - name: Format check (ruff)
+        run: uv run ruff format --check src tests
+      - name: Typecheck (mypy)
+        run: uv run mypy
+      - name: Unit tests & coverage (pytest)
+        run: uv run pytest
+
+  supabase-functions:
+    name: Supabase Edge Functions (Deno lint, check, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Lint, typecheck, and test edge functions
+        run: |
+          shopt -s globstar nullglob
+          ts_files=(**/*.ts)
+          if [ ${#ts_files[@]} -eq 0 ]; then
+            echo "No Edge Function TypeScript files yet; skipping Deno checks."
+            exit 0
+          fi
+          deno lint
+          deno check "${ts_files[@]}"
+          deno test --allow-env --no-prompt
+
+  mobile:
+    name: Mobile (Expo TS lint, typecheck, tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install dependencies
+        run: npm install
+      - name: Lint (eslint)
+        run: npm run lint
+      - name: Typecheck (tsc)
+        run: npm run typecheck
+      - name: Unit tests & coverage (jest)
+        run: npm run test:ci

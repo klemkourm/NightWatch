@@ -85,11 +85,11 @@ LIVE_ACTIVE
 
 **Goal:** Establish monorepo skeleton, CI test runners, governance docs, and verify local `vllm-mlx` serving on Mac.
 
-* **\[ \] Step 0.1 — Monorepo & Tooling Setup** (`PR #__`)
-  * \[ \] 0.1.1 Create directory structure: `worker/`, `supabase/`, `mobile/`, `docs/`, `.github/workflows/`.
-  * \[ \] 0.1.2 Configure Python toolchain in `worker/pyproject.toml` (`uv` or `poetry`, Python 3.11+, `ruff`, `mypy`, `pytest`, `pytest-cov`, `pytest-asyncio`, `respx`).
-  * \[ \] 0.1.3 Configure Node/TS toolchain for `mobile/` (Expo SDK 58+, strict `tsconfig.json`, `eslint`, `jest`, `@testing-library/react-native`).
-  * \[ \] 0.1.4 Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) running lint, typecheck, and unit tests for `worker/`, `supabase/functions/`, and `mobile/` on every PR.
+* **\[x\] Step 0.1 — Monorepo & Tooling Setup** (`PR #__`)
+  * \[x\] 0.1.1 Create directory structure: `worker/`, `supabase/`, `mobile/`, `docs/`, `.github/workflows/`.
+  * \[x\] 0.1.2 Configure Python toolchain in `worker/pyproject.toml` (`uv` or `poetry`, Python 3.11+, `ruff`, `mypy`, `pytest`, `pytest-cov`, `pytest-asyncio`, `respx`).
+  * \[x\] 0.1.3 Configure Node/TS toolchain for `mobile/` (Expo SDK 58+, strict `tsconfig.json`, `eslint`, `jest`, `@testing-library/react-native`).
+  * \[x\] 0.1.4 Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) running lint, typecheck, and unit tests for `worker/`, `supabase/functions/`, and `mobile/` on every PR.
 * **\[ \] Step 0.2 — Initialize Governance & Verification Docs** (`PR #__`)
   * \[ \] 0.2.1 Commit `CONTEXT.md`, `IMPLEMENTATION_PLAN.md`, `STATE.md`, `DECISIONS.md`, `docs/FLOWS.md`, and `docs/VERIFICATION.md` (using Section 3 blueprint below).
 * **\[ \] Step 0.3 — Local Mac Inference Smoke Tooling** (`PR #__`)
