@@ -90,10 +90,10 @@ LIVE_ACTIVE
   * \[x\] 0.1.2 Configure Python toolchain in `worker/pyproject.toml` (`uv` or `poetry`, Python 3.11+, `ruff`, `mypy`, `pytest`, `pytest-cov`, `pytest-asyncio`, `respx`).
   * \[x\] 0.1.3 Configure Node/TS toolchain for `mobile/` (Expo SDK 58+, strict `tsconfig.json`, `eslint`, `jest`, `@testing-library/react-native`).
   * \[x\] 0.1.4 Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) running lint, typecheck, and unit tests for `worker/`, `supabase/functions/`, and `mobile/` on every PR.
-* **\[x\] Step 0.2 — Initialize Governance & Verification Docs** (`PR #__`)
+* **\[x\] Step 0.2 — Initialize Governance & Verification Docs** (`PR #2`)
   * \[x\] 0.2.1 Commit `CONTEXT.md`, `IMPLEMENTATION_PLAN.md`, `STATE.md`, `DECISIONS.md`, `docs/FLOWS.md`, and `docs/VERIFICATION.md` (using Section 3 blueprint below). *(Note: `step.0.2` also includes `worker/uv.lock` commit `e327a37`.)*
-* **\[ \] Step 0.3 — Local Mac Inference Smoke Tooling** (`PR #__`)
-  * \[ \] 0.3.1 Create `worker/scripts/setup_mac_node.md` and `worker/scripts/smoke_local_mlx.py` to validate local `vllm-mlx` (`/v1/chat/completions` JSON output + `/v1/audio/speech` for `Kokoro` EN and `Chatterbox` FR).
+* **\[~\] Step 0.3 — Local Mac Inference Smoke Tooling** (`PR #__`)
+  * \[x\] 0.3.1 Create `worker/scripts/setup_mac_node.md` and `worker/scripts/smoke_local_mlx.py` to validate local `vllm-mlx` (`/v1/chat/completions` JSON output + `/v1/audio/speech` for `Kokoro` EN and `Chatterbox` FR).
   * \[ \] 0.3.2 Verify `brew install espeak-ng` and `vllm-mlx[audio]` installation on at least one Mac node.
   * **Automated Tests:** CI passes on empty test suites; `smoke_local_mlx.py` supports `--mock` flag for CI validation.
 

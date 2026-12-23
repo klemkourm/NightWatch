@@ -17,6 +17,14 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - `npm --prefix mobile run test:ci` → passed (1/1 test, 100% coverage)
 - Governance files present: `CONTEXT.md`, `IMPLEMENTATION_PLAN.md`, `STATE.md` (≤150 lines), `DECISIONS.md`, `docs/FLOWS.md`, `docs/VERIFICATION.md`.
 
+### Step 0.3.1 — Local Mac Inference Smoke Tooling (Offline/CI Checks)
+- `worker/.venv/bin/ruff check src tests scripts` → passed
+- `worker/.venv/bin/ruff format --check src tests scripts` → passed
+- `worker/.venv/bin/mypy` → passed (`strict = true`, 5 source files)
+- `worker/.venv/bin/pytest` → passed (9/9 tests, 100% coverage on `src/`)
+- `worker/.venv/bin/python worker/scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_local_test` → passed (`smoke_en.mp3` and `smoke_fr.mp3` generated, 1668 bytes each)
+- **Pending (Step 0.3.2):** Live Mac node run against `vllm-mlx` with `espeak-ng` installed (Block A below).
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]
