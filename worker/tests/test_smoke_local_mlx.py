@@ -152,3 +152,55 @@ def test_cli_returns_nonzero_on_server_error(
     monkeypatch.setattr(smoke, "run_smoke_test", failing_run)
     exit_code = smoke.main(["--output-dir", str(tmp_path)])
     assert exit_code == 1
+
+
+def test_wav_response_transcoded_to_mp3(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """When server returns WAV for response_format='mp3' (vllm-mlx 0.7.0), transcode to MP3."""
+    valid_payload = smoke.SmokeTopicResponse(
+        title="WAV Fallback Test",
+        summary="Verifies wav-to-mp3 transcoding when server returns RIFF/WAVE bytes.",
+        impact_score=9,
+        key_points=["Transcodes WAV to MP3 cleanly"],
+    )
+
+    def wav_for_mp3_handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path.rstrip("/")
+        if path.endswith("/chat/completions"):
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [
+                        {
+                            "message": {
+                                "role": "assistant",
+                                "content": valid_payload.model_dump_json(),
+                            }
+                        }
+                    ]
+                },
+            )
+        if path.endswith("/audio/speech"):
+            assert request.url.params.get("model") == "kokoro"
+            return httpx.Response(
+                200,
+                content=smoke._build_minimal_wav_bytes(duration_sec=0.25),
+                headers={"content-type": "audio/mp3"},
+            )
+        return httpx.Response(404)
+
+    monkeypatch.setattr(
+        smoke,
+        "transcode_wav_to_mp3",
+        lambda wav_bytes: smoke._build_minimal_mp3_bytes(),
+    )
+
+    config = smoke.SmokeConfig(
+        model="explicit-model",
+        languages=("en",),
+        response_format="mp3",
+        output_dir=tmp_path,
+    )
+    report = smoke.run_smoke_test(config, transport=httpx.MockTransport(wav_for_mp3_handler))
+    assert len(report.tts) == 1
+    assert report.tts[0].duration_sec == pytest.approx(0.25, rel=1e-2)
+    assert (tmp_path / "smoke_en.mp3").exists()

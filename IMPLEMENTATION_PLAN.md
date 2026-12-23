@@ -92,9 +92,9 @@ LIVE_ACTIVE
   * \[x\] 0.1.4 Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) running lint, typecheck, and unit tests for `worker/`, `supabase/functions/`, and `mobile/` on every PR.
 * **\[x\] Step 0.2 — Initialize Governance & Verification Docs** (`PR #2`)
   * \[x\] 0.2.1 Commit `CONTEXT.md`, `IMPLEMENTATION_PLAN.md`, `STATE.md`, `DECISIONS.md`, `docs/FLOWS.md`, and `docs/VERIFICATION.md` (using Section 3 blueprint below). *(Note: `step.0.2` also includes `worker/uv.lock` commit `e327a37`.)*
-* **\[~\] Step 0.3 — Local Mac Inference Smoke Tooling** (`PR #__`)
+* **\[x\] Step 0.3 — Local Mac Inference Smoke Tooling** (`PR #__`)
   * \[x\] 0.3.1 Create `worker/scripts/setup_mac_node.md` and `worker/scripts/smoke_local_mlx.py` to validate local `vllm-mlx` (`/v1/chat/completions` JSON output + `/v1/audio/speech` for `Kokoro` EN and `Chatterbox` FR).
-  * \[ \] 0.3.2 Verify `brew install espeak-ng` and `vllm-mlx[audio]` installation on at least one Mac node.
+  * \[x\] 0.3.2 Verify `brew install espeak-ng` and `vllm-mlx[audio]` installation on at least one Mac node. *(Verified live on Apple M4 24GB: `vllm-mlx==0.7.0`, `espeak-ng 1.52.0`, `Qwen2.5-1.5B-Instruct-4bit` 2.53s JSON, Kokoro EN 2.26s / 8.60s MP3, Chatterbox FR 7.47s / 9.68s MP3; see ADR-009.)*
   * **Automated Tests:** CI passes on empty test suites; `smoke_local_mlx.py` supports `--mock` flag for CI validation.
 
 ---

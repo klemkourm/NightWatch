@@ -39,22 +39,32 @@ Keep `vllm-mlx` outside `worker/.venv` (for example in `~/.venvs/vllm-mlx`):
 
 ```bash
 uv venv ~/.venvs/vllm-mlx --python 3.11
-source ~/.venvs/vllm-mlx/bin/activate
 
-pip install "vllm-mlx[audio]>=0.6.0"
-python -m spacy download en_core_web_sm
+# Install vllm-mlx[audio] plus Kokoro/misaki dependencies.
+# Note: torch<2.10 is pinned because torch 2.16+ removed torch.jit.script used by Kokoro's pipeline.
+uv pip install --python ~/.venvs/vllm-mlx/bin/python \
+  "vllm-mlx[audio]>=0.6.0" \
+  "misaki[en]" \
+  espeakng-loader \
+  "torch<2.10" \
+  "torchvision<0.25" \
+  https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
 ```
 
 Verify the CLI is available:
 
 ```bash
-vllm-mlx --help
+~/.venvs/vllm-mlx/bin/vllm-mlx --help
 ```
 
 > **Apple Silicon `espeak-ng` library path note:** If Kokoro or `phonemizer` fails to locate `libespeak-ng.dylib`, export:
 > ```bash
 > export PHONEMIZER_ESPEAK_LIBRARY="$(brew --prefix espeak-ng)/lib/libespeak-ng.dylib"
 > ```
+
+> **`vllm-mlx` 0.7.0 `/v1/audio/speech` notes:**
+> - `vllm-mlx` 0.7.0 reads `/v1/audio/speech` arguments from query parameters and returns `RIFF/WAVE` bytes even when `response_format=mp3` is requested. `smoke_local_mlx.py` handles both automatically (transcoding `wav → mp3` via `ffmpeg`).
+> - First-run TTS requests download Kokoro (~355 MB) and Chatterbox (~3 GB) weights from HuggingFace automatically; pass `--timeout 300` on the very first run.
 
 ---
 

@@ -13,7 +13,9 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import shutil
 import struct
+import subprocess
 import sys
 import time
 import wave
@@ -173,8 +175,9 @@ def build_mock_transport() -> httpx.MockTransport:
                 },
             )
         if request.method == "POST" and path.endswith("/audio/speech"):
-            body = json.loads(request.content.decode("utf-8"))
-            fmt = body.get("response_format", "mp3")
+            raw_body = request.content.decode("utf-8") if request.content else "{}"
+            body = json.loads(raw_body)
+            fmt = request.url.params.get("response_format") or body.get("response_format", "mp3")
             if fmt == "wav":
                 return httpx.Response(
                     200,
@@ -191,6 +194,47 @@ def build_mock_transport() -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
+def _is_wav_bytes(data: bytes) -> bool:
+    """Return True if data starts with a RIFF/WAVE header."""
+    return len(data) >= 44 and data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+
+
+def transcode_wav_to_mp3(wav_bytes: bytes) -> bytes:
+    """Convert WAV bytes to MP3 using ffmpeg on PATH."""
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if ffmpeg_bin is None:
+        raise RuntimeError(
+            "Server returned WAV audio for response_format='mp3', "
+            "and 'ffmpeg' was not found on PATH for conversion."
+        )
+    proc = subprocess.run(
+        [
+            ffmpeg_bin,
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "wav",
+            "-i",
+            "pipe:0",
+            "-codec:a",
+            "libmp3lame",
+            "-q:a",
+            "4",
+            "-f",
+            "mp3",
+            "pipe:1",
+        ],
+        input=wav_bytes,
+        capture_output=True,
+        check=False,
+    )
+    if proc.returncode != 0 or not proc.stdout:
+        stderr_msg = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"ffmpeg wav->mp3 transcoding failed: {stderr_msg}")
+    return proc.stdout
+
+
 def validate_audio_bytes(data: bytes, fmt: AudioFormat) -> float | None:
     """Validate audio payload bytes and return duration in seconds when inspectable.
 
@@ -200,7 +244,7 @@ def validate_audio_bytes(data: bytes, fmt: AudioFormat) -> float | None:
         raise ValueError("Audio payload is empty (0 bytes).")
 
     if fmt == "wav":
-        if len(data) < 44 or data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        if not _is_wav_bytes(data):
             raise ValueError("Invalid WAV header (expected RIFF/WAVE).")
         with wave.open(io.BytesIO(data), "rb") as wav_file:
             frame_rate = wav_file.getframerate()
@@ -324,12 +368,22 @@ def check_tts_language(
     }
 
     start = time.perf_counter()
-    response = client.post("/audio/speech", json=request_payload)
+    # Send both query params (required by vllm-mlx 0.7.0 FastAPI signature)
+    # and JSON body (standard OpenAI /v1/audio/speech contract).
+    response = client.post("/audio/speech", params=request_payload, json=request_payload)
     latency_sec = time.perf_counter() - start
     response.raise_for_status()
 
     audio_bytes = response.content
-    duration_sec = validate_audio_bytes(audio_bytes, response_format)
+    duration_sec: float | None
+    if response_format == "mp3" and _is_wav_bytes(audio_bytes):
+        # vllm-mlx 0.7.0 returns WAV bytes even when response_format=mp3;
+        # measure exact WAV duration and transcode to MP3 via ffmpeg.
+        duration_sec = validate_audio_bytes(audio_bytes, "wav")
+        audio_bytes = transcode_wav_to_mp3(audio_bytes)
+        validate_audio_bytes(audio_bytes, "mp3")
+    else:
+        duration_sec = validate_audio_bytes(audio_bytes, response_format)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / f"smoke_{language}.{response_format}"

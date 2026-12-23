@@ -44,3 +44,8 @@
 - **Decision:** Track `worker/uv.lock` in Git alongside `worker/pyproject.toml` (introduced on branch `step.0.2`).
 - **Why:** Mirrors `mobile/package-lock.json` so both developers and CI (`uv sync --group dev`) resolve identical Python dependency graphs.
 - **Permanent Constraint:** Any dependency change in `worker/pyproject.toml` must update `worker/uv.lock` in the same PR.
+
+### ADR-009 — `vllm-mlx` 0.7.0 `/v1/audio/speech` Query-Param & WAV→MP3 Contract
+- **Decision:** Worker TTS requests to `/v1/audio/speech` send parameters in both query params and JSON body, detect `RIFF/WAVE` payloads when `mp3` is requested, and transcode `wav → mp3` via `ffmpeg`; local `vllm-mlx` venvs pin `misaki[en]`, `espeakng-loader`, and `torch<2.10`.
+- **Why:** Verified live on Apple M4 in Step 0.3.2: `vllm-mlx==0.7.0` defines FastAPI query params on `/v1/audio/speech`, returns WAV bytes even for `response_format=mp3`, and Kokoro requires `espeakng_loader` plus `torch.jit.script` (removed in `torch>=2.16`).
+- **Permanent Constraint:** `worker/src/clients/tts_client.py` (Phase 2) must remain compatible with both query-param/WAV-returning local `vllm-mlx` and JSON/MP3-returning Cloud TTS endpoints without branching on MLX Python bindings.
