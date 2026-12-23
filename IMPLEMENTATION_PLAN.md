@@ -33,7 +33,7 @@ Every PR that alters behavior, schema, or architecture must maintain these 5 fil
 ### Stack & Runtime Split
 
 * **Local Inference Nodes (Mac M4 24GB & Mac M5 32GB):** Standalone identical setup on each Mac using **`vllm-mlx`** (v0.6.0+, `pip install 'vllm-mlx[audio]'` + `brew install espeak-ng`) exposing OpenAI-compatible `/v1/chat/completions` and `/v1/audio/speech`.
-  * RAM ceilings: M5 (32GB) targets 24B–32B 4-bit LLMs; M4 (24GB) targets 8B–14B 4-bit LLMs.
+  * RAM ceilings & default local models: M5 (32GB) targets 24B–32B 4-bit LLMs (default `mlx-community/Qwen3.5-27B-MLX-4bit`); M4 (24GB) targets 8B–14B 4-bit LLMs (default `mlx-community/Qwen3.5-9B-MLX-4bit`). Smaller 1.5B–4B 4-bit models remain supported for fast local smoke/dev tests.
   * Local TTS defaults: `Kokoro` for `EN` (primary); `Chatterbox` for `FR` (experimental).
   * Worker communicates strictly via OpenAI-compatible HTTP endpoints—never MLX-specific Python bindings inside pipeline logic—allowing 1-config swaps between Local M5, Local M4, and Cloud APIs.
 * **Control Plane & Storage (Supabase):**
@@ -118,8 +118,8 @@ LIVE_ACTIVE
   * \[ \] 1.1.3 Configure Supabase Storage bucket `brief-audio` (authenticated read or signed URLs, service-role write).
 * **\[ \] Step 1.2 — Seed R&D Presets & Dev Accounts** (`PR #__`)
   * \[ \] 1.2.1 Create `supabase/seed.sql` with 3 initial `pipeline_configs` presets:
-    1. `local_m5_default` (Local M5 24B–32B 4-bit, Kokoro EN + Chatterbox FR, `pregenerate_deep_dives=true`).
-    2. `local_m4_fast` (Local M4 8B–14B 4-bit, Kokoro EN + Chatterbox FR, `pregenerate_deep_dives=true`).
+    1. `local_m5_default` (Local M5 `mlx-community/Qwen3.5-27B-MLX-4bit`, Kokoro EN + Chatterbox FR, `pregenerate_deep_dives=true`).
+    2. `local_m4_fast` (Local M4 `mlx-community/Qwen3.5-9B-MLX-4bit`, Kokoro EN + Chatterbox FR, `pregenerate_deep_dives=true`).
     3. `cloud_benchmark` (Gemini Flash/Hydrogen + Cloud TTS, `pregenerate_deep_dives=false`).
   * \[ \] 1.2.2 Document 2-dev Auth account creation in `supabase/README.md`.
   * **Automated Tests:** SQL migration validation + Python/pgTAP concurrency test verifying `claim_pipeline_job` never hands the same job to two simultaneous callers.
@@ -135,7 +135,7 @@ LIVE_ACTIVE
   * \[ \] 2.1.2 Implement `worker/src/storage.py` defining `AudioStorage` protocol + `SupabaseAudioStorage` implementation (`upload_mp3`, `get_playback_url`).
   * \[ \] 2.1.3 Implement `worker/src/schemas.py` (Pydantic v2 models for raw articles, `SignalSelectionOutput`, `OralScriptOutput`, `DeepDiveOutput`, `RunProvenance`).
 * **\[ \] Step 2.2 — OpenAI-Compatible LLM & TTS Clients** (`PR #__`)
-  * \[ \] 2.2.1 Implement `worker/src/clients/llm_client.py`: wraps OpenAI-compatible `/v1/chat/completions` (targeting local `vllm-mlx` or cloud endpoint), enforces structured JSON output (`response_format` JSON schema) with automatic 1-retry repair on malformed local JSON, and captures latency + prompt/completion token counts.
+  * \[ \] 2.2.1 Implement `worker/src/clients/llm_client.py`: wraps OpenAI-compatible `/v1/chat/completions` (targeting local `vllm-mlx` or cloud endpoint), enforces structured JSON output (`response_format` JSON schema) with automatic 1-retry repair on malformed local JSON, handles thinking-mode models (e.g., Qwen3.5 `enable_thinking: false` / `<think>` stripping on strict-JSON stages), and captures latency + prompt/completion token counts.
   * \[ \] 2.2.2 Implement `worker/src/clients/tts_client.py`: wraps OpenAI-compatible `/v1/audio/speech` (`response_format="mp3"` or `wav`→`mp3` via `ffmpeg`/`pydub`), handles automatic sentence-boundary chunking if script exceeds `vllm-mlx`'s 4096-character default cap, and measures exact audio duration via `mutagen`.
 * **\[ \] Step 2.3 — Source Collector & Extractor** (`PR #__`)
   * \[ \] 2.3.1 Implement `worker/src/collector.py`:

@@ -70,10 +70,13 @@ Verify the CLI is available:
 
 ## 3. Recommended Local Models by Hardware Tier
 
-| Node | Unified Memory | LLM Target | Example 4-bit MLX Models |
+| Node / Use Case | Unified Memory | LLM Target | Default / Example 4-bit MLX Models |
 | --- | --- | --- | --- |
-| **Mac M5** | 32 GB | 24B–32B 4-bit | `mlx-community/Qwen2.5-32B-Instruct-4bit`, `mlx-community/Mistral-Small-24B-Instruct-2501-4bit` |
-| **Mac M4** | 24 GB | 8B–14B 4-bit | `mlx-community/Qwen2.5-14B-Instruct-4bit`, `mlx-community/Qwen2.5-7B-Instruct-4bit` |
+| **Mac M5 (default)** | 32 GB | 24B–32B 4-bit | `mlx-community/Qwen3.5-27B-MLX-4bit` |
+| **Mac M4 (default)** | 24 GB | 8B–14B 4-bit | `mlx-community/Qwen3.5-9B-MLX-4bit` |
+| **Fast smoke / dev tests** | Any | 1.5B–4B 4-bit | `mlx-community/Qwen3.5-4B-MLX-4bit`, `mlx-community/Qwen2.5-1.5B-Instruct-4bit` |
+
+> **Qwen3.5 thinking-mode note:** For fast strict-JSON runs with Qwen3.5, start `vllm-mlx serve` with `--reasoning-parser qwen3` or `--default-chat-template-kwargs '{"enable_thinking": false}'`.
 
 ### Default Local TTS Engines
 
@@ -92,9 +95,10 @@ Activate the `vllm-mlx` environment and launch the OpenAI-compatible server on l
 source ~/.venvs/vllm-mlx/bin/activate
 
 # Example for Mac M4 (24GB):
-vllm-mlx serve mlx-community/Qwen2.5-14B-Instruct-4bit \
+vllm-mlx serve mlx-community/Qwen3.5-9B-MLX-4bit \
   --host 127.0.0.1 \
-  --port 8000
+  --port 8000 \
+  --default-chat-template-kwargs '{"enable_thinking": false}'
 ```
 
 Confirm the server responds:
