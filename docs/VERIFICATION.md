@@ -1,0 +1,104 @@
+# VERIFICATION.md — Developer Test & QA Playbook
+
+Concrete actions to verify each major block independently and end-to-end.
+Expand each section as its Phase lands. Every PR must reference which checks below were executed before merge.
+
+---
+
+## Executed Checks Log
+
+### Step 0.1 & Step 0.2 — Monorepo Toolchains, CI & Governance Docs
+- `uv run --directory worker ruff check src tests` → passed
+- `uv run --directory worker ruff format --check src tests` → passed
+- `uv run --directory worker mypy` → passed (`strict = true`, 2 source files)
+- `uv run --directory worker pytest` → passed (1/1 test, 100% coverage, threshold 80%)
+- `npm --prefix mobile run lint` → passed
+- `npm --prefix mobile run typecheck` → passed
+- `npm --prefix mobile run test:ci` → passed (1/1 test, 100% coverage)
+- Governance files present: `CONTEXT.md`, `IMPLEMENTATION_PLAN.md`, `STATE.md` (≤150 lines), `DECISIONS.md`, `docs/FLOWS.md`, `docs/VERIFICATION.md`.
+
+### Step 0.3 — Local Mac Inference Smoke Tooling (Offline CI + Live Mac M4 Block A)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 5 source files)
+- `uv run --offline --no-sync --directory worker pytest` → passed (10/10 tests, 100% coverage on `src/`)
+- `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_local_test` → passed
+- `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed (1/1 test, 100% coverage)
+- **Live Block A (Mac M4 24GB, `espeak-ng 1.52.0`, `ffmpeg 9.1_1`, `vllm-mlx 0.7.0`):**
+  - Server: `vllm-mlx serve mlx-community/Qwen2.5-1.5B-Instruct-4bit --host 127.0.0.1 --port 8000`
+  - Command: `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --lang en,fr --timeout 120 --output-dir ./tmp_smoke`
+  - LLM JSON: **passed** (`2.53s` < `15s`, schema-valid `SmokeTopicResponse`)
+  - TTS EN (`kokoro`, `af_heart`): **passed** (`2.26s` → `tmp_smoke/smoke_en.mp3`, 62,061 bytes, `8.60s` duration)
+  - TTS FR (`chatterbox`, `default`): **passed** (`7.47s` → `tmp_smoke/smoke_fr.mp3`, 71,829 bytes, `9.68s` duration)
+
+---
+
+## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]
+1. Start local server:
+   `vllm-mlx serve <model-id> --host 127.0.0.1 --port 8000`
+2. Run smoke script:
+   `uv run python worker/scripts/smoke_local_mlx.py --lang en,fr`
+   *(CI mode without local hardware: `uv run python worker/scripts/smoke_local_mlx.py --mock`)*
+3. **Pass Criteria:**
+   - Valid schema-compliant JSON returned on `/v1/chat/completions` in <15s.
+   - Two playable audio files generated (`smoke_en.mp3` via Kokoro, `smoke_fr.mp3` via Chatterbox) with non-zero duration.
+
+## Block B — Supabase Schema & Atomic Locking [Phase 1]
+1. Apply migrations cleanly on fresh local/staging DB: `supabase db reset`.
+2. Run concurrency claim test:
+   `uv run pytest worker/tests/test_job_claiming.py -v`
+3. **Pass Criteria:** Two simultaneous `claim_pipeline_job` RPC calls return 1 job and 0 jobs respectively; unauthenticated curl to `briefs` table returns `401`.
+
+## Block C — Python Pipeline CLI & JSON Scrutiny [Phases 2–3]
+1. Run offline pipeline against live feeds (dry-run to local disk):
+   `uv run python -m worker.src.cli run-once --config local_m5_default --lang en,fr --output-dir ./tmp_run`
+2. **JSON & Artifact Scrutiny Checklist (Inspect `./tmp_run/provenance.json` and `topics.json`):**
+   - [ ] `topics` count is between 5 and 6; zero duplicate events across sources.
+   - [ ] Zero markdown syntax (`**`, `#`), zero raw URLs (`http://`), and no bullet lists inside any `spoken_script`.
+   - [ ] `en` scripts are 120–160 words; `deep_dive_script` is 280–350 words and does not repeat opening sentences of `script_text`.
+   - [ ] `mutagen` `duration_sec` matches actual playback length of uploaded `.mp3` files.
+   - [ ] `run_provenance` contains exact `node_id`, `llm_model`, `tts_engines`, `stage_latencies_ms`, and `token_counts`.
+3. **Cloud Fallback Test:** Enqueue a job with `target_node='cloud'` (or stop both Mac daemons for 15 min) and confirm GitHub Actions claims and completes it.
+
+## Block D — Edge Functions & Security [Phase 4]
+1. Call `mint-live-token` **without** Authorization header → must return `401`.
+2. Call `mint-live-token` with valid Dev JWT and `google_search_enabled: true` → inspect returned payload:
+   - [ ] Returns short-lived ephemeral token (never raw `GEMINI_API_KEY`).
+   - [ ] Server logs confirm `liveConnectConstraints` includes `googleSearch` tool and topic context.
+3. Call `send-topic-link` → verify email arrives via Resend with valid clickable `source_url` and summary.
+
+## Block E — Expo Web Rapid UI Verification [Phases 5–7]
+Run `cd mobile && npx expo start --web`:
+- [ ] Sign in with Dev Account 1; reload browser and confirm session persists.
+- [ ] Toggle `EN` ↔ `FR`; confirm titles, durations, and audio URLs switch immediately.
+- [ ] Play topic, cycle speed `1x → 1.2x → 1.5x`, tap Next before 30% → verify `skip` row appears in Supabase `user_events` table.
+- [ ] Open Dev Settings → toggle `pregenerate_deep_dives`, switch preset, tap **Trigger Run Now** → confirm Realtime status steps through `queued → ... → ready` live in UI.
+- [ ] Open **Run Info** drawer → confirm provenance JSON matches latest DB row.
+
+## Block F — End-to-End QA User Stories (Physical Phone Dev Build) [Phases 6–8]
+
+### QA-US-01: Daily Commute Playback & Lock Screen
+1. Launch Dev Build on physical iPhone/Android, log in, start today's `EN` brief.
+2. Lock phone screen (on Android, keep locked >4 minutes to verify past the 3-minute OS cutoff).
+3. Use lock-screen controls to pause, resume, and skip to next topic.
+- **Pass:** Audio never cuts out; lock-screen title updates to Topic 2; `user_events` logs `play` and `skip`/`complete`.
+
+### QA-US-02: Coexisting Dive Deeper (Audio + Link)
+1. During Topic 1, tap **Dive Deeper (Audio)**.
+- **Pass:** Pre-made 2-min deep dive starts in <500ms, plays to completion, then auto-advances to Topic 2 without manual input.
+2. During Topic 2, tap **Send Source Link**.
+- **Pass:** Confirmation toast appears; push notification and/or email arrives within 10s with working source URL.
+
+### QA-US-03: Live Agent Handoff, Barge-In & Search Grounding
+1. Play Topic 1 on physical phone (test once on speaker, once on Bluetooth earbuds).
+2. Tap **Ask Live Agent** with `Google Search Grounding = OFF`. Ask a technical question about the topic in English; interrupt the model mid-sentence.
+- **Pass:** Brief pauses cleanly; voice answers with topic context in <2s; interrupting immediately stops agent audio (barge-in).
+3. Hang up (**End & Resume Brief**).
+- **Pass:** Speaker/Bluetooth volume and routing return cleanly to media playback (no earpiece volume drop); brief resumes or stays cleanly paused on Topic 1.
+4. Enable `Google Search Grounding = ON` in Dev Settings, switch language to `FR`, reopen Live Agent, and ask a current follow-up question in French requiring fresh web data.
+- **Pass:** Agent responds fluently in French using live web context; repeating the cycle 5 times produces zero audio-session lockups.
+
+### QA-US-04: Local-to-Cloud R&D Comparison Loop
+1. Trigger a manual run targeting `M5`, inspect audio quality & `Run Info` metrics ($0 cost, local latency).
+2. Switch preset to `cloud_benchmark` (`target_node='cloud'`), trigger a second run.
+- **Pass:** Both runs complete without code changes; provenance cleanly distinguishes local vs. cloud models, latencies, and cost.

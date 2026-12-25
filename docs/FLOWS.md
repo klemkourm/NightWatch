@@ -1,0 +1,63 @@
+# FLOWS.md — NightWatch Execution Traces
+
+> Vertical execution traces (User Flows + System Flows):
+> **Entry point → File/symbol chain → State mutated → Failure behavior.**
+> No class catalogs. Update this file in the same PR whenever a flow changes.
+
+---
+
+## 1. Current Implemented Flows (Phase 0)
+
+Repository CI and local Mac inference smoke tooling are implemented at Step 0.3.
+
+### Flow C-01 — Continuous Integration Check
+- **Entry point:** Pull request or push to `main` / `dev` (`.github/workflows/ci.yml`)
+- **Chain:**
+  1. `worker` job: `actions/checkout@v6` → `astral-sh/setup-uv@v5` (Python `3.11`) → `uv sync --group dev` → `ruff check src tests scripts` → `ruff format --check src tests scripts` → `mypy` (strict) → `pytest` (`--cov=src`, `fail_under = 80`) → `python scripts/smoke_local_mlx.py --mock`
+  2. `supabase-functions` job: `actions/checkout@v6` → `denoland/setup-deno@v2` → skips cleanly while no `*.ts` exist; otherwise `deno lint` → `deno check` → `deno test --allow-env --no-prompt`
+  3. `mobile` job: `actions/checkout@v6` → `actions/setup-node@v4` (Node `22`) → `npm install` → `npm run lint` → `npm run typecheck` → `npm run test:ci`
+- **State mutated:** None (read-only verification, reports PR status checks; `--mock` smoke writes temporary audio files to `/tmp/smoke_ci`).
+- **Failure behavior:** Any non-zero exit fails the PR check; concurrent runs on the same ref are cancelled via `concurrency.cancel-in-progress: true`.
+
+### Flow C-02 — Local Mac Inference Smoke Check (`vllm-mlx`)
+- **Entry point:** Developer runs `worker/scripts/smoke_local_mlx.py` (live against `http://127.0.0.1:8000/v1` or offline with `--mock`)
+- **Chain:** `smoke_local_mlx.main()` → `resolve_model_id()` (`GET /v1/models`) → `check_llm_json()` (`POST /v1/chat/completions` with JSON schema → `SmokeTopicResponse` Pydantic validation + latency budget check) → `check_tts_language()` (`POST /v1/audio/speech` for `kokoro` EN and `chatterbox` FR → `validate_audio_bytes()`) → writes `smoke_{lang}.{ext}`
+- **State mutated:** Writes `smoke_en.{mp3,wav}` and `smoke_fr.{mp3,wav}` in `--output-dir` (default `./tmp_smoke`, gitignored).
+- **Failure behavior:** HTTP errors, invalid JSON schema, latency exceeding `--max-llm-latency`, or empty/corrupt audio headers print a diagnostic to `stderr` and exit with code `1`.
+
+---
+
+## 2. Planned V1 Target Flows (Not Yet Implemented)
+
+These traces capture the frozen V1 contract from `CONTEXT.md` and `IMPLEMENTATION_PLAN.md` so upcoming PRs implement against one shared execution model. They will be promoted to exact symbol paths as each Phase lands.
+
+### Flow S-01 — Daily Brief Batch & Cloud Fallback *(Phases 1–3)*
+- **Entry point:** GitHub Actions cron (`0 4 * * *` UTC) or manual trigger from `DevSettingsScreen`
+- **Chain:** Insert `pipeline_jobs` (`status='queued'`) → Mac daemon (`worker/src/daemon.py`, `launchd` + `caffeinate`) polls `claim_pipeline_job` RPC (`FOR UPDATE SKIP LOCKED`) → `worker/src/pipeline.py` runs `collector.py` → `signal_filter.py` → `scriptwriter.py` (`en`/`fr`) → optional `deep_diver.py` → `clients/tts_client.py` → `storage.py` (`brief-audio` bucket) → DB persist
+- **State mutated:** `pipeline_jobs.status` (`queued → collecting → filtering → scripting → tts → ready`), `briefs` (+ `run_provenance`), `topics`, `topic_localizations` (+ `tts_provenance`), Storage `.mp3` objects.
+- **Failure behavior:** Per-source fetch/extraction errors are isolated in `collector.py`. Malformed local JSON triggers 1 repair retry in `llm_client.py`. Fatal run error sets `pipeline_jobs.status='failed'` with `error_message`. Dead heartbeat (>10 min) allows reclaim; unclaimed job after 15 min (or `target_node='cloud'`) triggers GitHub Actions fallback running the same `worker/`.
+
+### Flow U-01 — Daily Brief Playback & Telemetry *(Phase 5)*
+- **Entry point:** User authenticates and taps Play in `mobile/src/screens/PlayerScreen.tsx`
+- **Chain:** `useTodayBrief(language)` (joins `briefs`, `topics`, `topic_localizations`) → `audioSessionMachine.ts` (`IDLE → BRIEF_PLAYING`) → `playbackController.ts` (`expo-audio`, `doNotMix`, lock-screen metadata) → `telemetry.ts`
+- **State mutated:** `user_profiles` (speed/language prefs), `user_events` (`play`, `complete`, or `skip` when Next tapped before 30% duration).
+- **Failure behavior:** Empty/offline fetch renders retry state; finish events are debounced to avoid duplicate `trackEnded` transitions.
+
+### Flow U-02 — Dive Deeper (Pre-Made Audio + Fallback + Source Link) *(Phases 4 & 6)*
+- **Entry point:** User taps **Dive Deeper (Audio)** or **Send Source Link** in `PlayerScreen.tsx`
+- **Chain (Audio):** `audioSessionMachine.ts` (`BRIEF_PLAYING → DEEP_DIVE_PLAYING`) → plays cached `deep_dive_audio_path` directly; if missing, calls Edge Function `supabase/functions/request-deep-dive/index.ts` → Cloud LLM/TTS → uploads `.mp3` → updates `topic_localizations` → returns signed URL → auto-advances to next topic on track end.
+- **Chain (Link):** Edge Function `supabase/functions/send-topic-link/index.ts` (JWT check) → reads `user_profiles` → Resend email and/or Expo Push → inserts `user_events` (`deep_dive_link`).
+- **State mutated:** `topic_localizations` (on cache miss only), `brief-audio` bucket (on cache miss only), `user_events`.
+- **Failure behavior:** Invalid JWT returns `401`; missing email/push config or API error surfaces non-blocking toast without breaking active playback.
+
+### Flow U-03 — Gemini Live Voice Agent Handoff *(Phases 4 & 6)*
+- **Entry point:** User taps **Ask Live Agent** in `PlayerScreen.tsx`
+- **Chain:** `audioSessionMachine.ts` (`BRIEF_PLAYING → LIVE_CONNECTING`) → pauses `expo-audio`, snapshots topic + position → calls `supabase/functions/mint-live-token/index.ts` (JWT check, `v1beta` `authTokens.create` with `uses: 1` and `liveConnectConstraints`) → `geminiLiveClient.ts` opens direct WebSocket → `liveAudio.{web,native}.ts` switches OS audio session (`playAndRecord` / `voiceChat`) → `LIVE_ACTIVE` (duplex PCM 16kHz in / 24kHz out, barge-in flush) → hang up triggers `RECOVERING_PLAYBACK` → 500ms settle → `BRIEF_PLAYING`.
+- **State mutated:** `user_events` (`live_agent_start`, `live_agent_end`), OS audio route state, ephemeral token consumed (`uses: 1`).
+- **Failure behavior:** Illegal transitions (e.g., double-tap during `LIVE_CONNECTING`) are rejected by the state machine. Token/WS errors or `GoAway` transition to `RECOVERING_PLAYBACK`, release mic, restore `doNotMix` playback mode, surface toast; reconnect always mints a **new** ephemeral token.
+
+### Flow U-04 — Manual Run Trigger & Live Job Monitor *(Phase 7)*
+- **Entry point:** User taps **Trigger Run Now** in `mobile/src/screens/DevSettingsScreen.tsx`
+- **Chain:** Inserts `pipeline_jobs` (`job_type='manual_brief'`, `config_snapshot`) → Supabase Realtime subscription streams `pipeline_jobs` status updates → prompts brief reload on `ready` → `Run Info` drawer reads `briefs.run_provenance` and `topic_localizations.tts_provenance`.
+- **State mutated:** `pipeline_configs`, `user_profiles`, `pipeline_jobs`.
+- **Failure behavior:** Failed jobs display `error_message` and claiming node without mutating the currently loaded brief.
