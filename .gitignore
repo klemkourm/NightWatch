@@ -23,6 +23,7 @@ coverage.xml
 dist/
 build/
 tmp_run/
+tmp_smoke/
 
 # Node / Expo / mobile
 node_modules/

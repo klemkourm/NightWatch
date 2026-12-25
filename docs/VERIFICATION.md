@@ -17,6 +17,20 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - `npm --prefix mobile run test:ci` → passed (1/1 test, 100% coverage)
 - Governance files present: `CONTEXT.md`, `IMPLEMENTATION_PLAN.md`, `STATE.md` (≤150 lines), `DECISIONS.md`, `docs/FLOWS.md`, `docs/VERIFICATION.md`.
 
+### Step 0.3 — Local Mac Inference Smoke Tooling (Offline CI + Live Mac M4 Block A)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 5 source files)
+- `uv run --offline --no-sync --directory worker pytest` → passed (10/10 tests, 100% coverage on `src/`)
+- `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_local_test` → passed
+- `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed (1/1 test, 100% coverage)
+- **Live Block A (Mac M4 24GB, `espeak-ng 1.52.0`, `ffmpeg 9.1_1`, `vllm-mlx 0.7.0`):**
+  - Server: `vllm-mlx serve mlx-community/Qwen2.5-1.5B-Instruct-4bit --host 127.0.0.1 --port 8000`
+  - Command: `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --lang en,fr --timeout 120 --output-dir ./tmp_smoke`
+  - LLM JSON: **passed** (`2.53s` < `15s`, schema-valid `SmokeTopicResponse`)
+  - TTS EN (`kokoro`, `af_heart`): **passed** (`2.26s` → `tmp_smoke/smoke_en.mp3`, 62,061 bytes, `8.60s` duration)
+  - TTS FR (`chatterbox`, `default`): **passed** (`7.47s` → `tmp_smoke/smoke_fr.mp3`, 71,829 bytes, `9.68s` duration)
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]

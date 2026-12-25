@@ -8,16 +8,22 @@
 
 ## 1. Current Implemented Flows (Phase 0)
 
-Only repository CI and toolchain smoke checks are implemented at Step 0.2.
+Repository CI and local Mac inference smoke tooling are implemented at Step 0.3.
 
 ### Flow C-01 — Continuous Integration Check
 - **Entry point:** Pull request or push to `main` / `dev` (`.github/workflows/ci.yml`)
 - **Chain:**
-  1. `worker` job: `actions/checkout@v6` → `astral-sh/setup-uv@v5` (Python `3.11`) → `uv sync --group dev` → `ruff check` → `ruff format --check` → `mypy` (strict) → `pytest` (`--cov=src`, `fail_under = 80`)
+  1. `worker` job: `actions/checkout@v6` → `astral-sh/setup-uv@v5` (Python `3.11`) → `uv sync --group dev` → `ruff check src tests scripts` → `ruff format --check src tests scripts` → `mypy` (strict) → `pytest` (`--cov=src`, `fail_under = 80`) → `python scripts/smoke_local_mlx.py --mock`
   2. `supabase-functions` job: `actions/checkout@v6` → `denoland/setup-deno@v2` → skips cleanly while no `*.ts` exist; otherwise `deno lint` → `deno check` → `deno test --allow-env --no-prompt`
   3. `mobile` job: `actions/checkout@v6` → `actions/setup-node@v4` (Node `22`) → `npm install` → `npm run lint` → `npm run typecheck` → `npm run test:ci`
-- **State mutated:** None (read-only verification, reports PR status checks).
+- **State mutated:** None (read-only verification, reports PR status checks; `--mock` smoke writes temporary audio files to `/tmp/smoke_ci`).
 - **Failure behavior:** Any non-zero exit fails the PR check; concurrent runs on the same ref are cancelled via `concurrency.cancel-in-progress: true`.
+
+### Flow C-02 — Local Mac Inference Smoke Check (`vllm-mlx`)
+- **Entry point:** Developer runs `worker/scripts/smoke_local_mlx.py` (live against `http://127.0.0.1:8000/v1` or offline with `--mock`)
+- **Chain:** `smoke_local_mlx.main()` → `resolve_model_id()` (`GET /v1/models`) → `check_llm_json()` (`POST /v1/chat/completions` with JSON schema → `SmokeTopicResponse` Pydantic validation + latency budget check) → `check_tts_language()` (`POST /v1/audio/speech` for `kokoro` EN and `chatterbox` FR → `validate_audio_bytes()`) → writes `smoke_{lang}.{ext}`
+- **State mutated:** Writes `smoke_en.{mp3,wav}` and `smoke_fr.{mp3,wav}` in `--output-dir` (default `./tmp_smoke`, gitignored).
+- **Failure behavior:** HTTP errors, invalid JSON schema, latency exceeding `--max-llm-latency`, or empty/corrupt audio headers print a diagnostic to `stderr` and exit with code `1`.
 
 ---
 
