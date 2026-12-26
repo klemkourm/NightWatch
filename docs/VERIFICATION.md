@@ -31,6 +31,15 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
   - TTS EN (`kokoro`, `af_heart`): **passed** (`2.26s` → `tmp_smoke/smoke_en.mp3`, 62,061 bytes, `8.60s` duration)
   - TTS FR (`chatterbox`, `default`): **passed** (`7.47s` → `tmp_smoke/smoke_fr.mp3`, 71,829 bytes, `9.68s` duration)
 
+### Step 1.1 — Core Database Migrations, Atomic Job Claiming RPC & RLS (Offline CI)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 6 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (13 passed, 1 skipped live Supabase check; 100% coverage on `src/`)
+- `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_ci` → passed
+- `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed
+- **Live Block B status:** `supabase` CLI is not yet installed on this Mac; `test_live_supabase_claim_pipeline_job_concurrency` in `worker/tests/test_job_claiming.py` is ready to run as soon as `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set after `supabase db reset`.
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]

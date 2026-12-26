@@ -6,9 +6,15 @@
 
 ---
 
-## 1. Current Implemented Flows (Phase 0)
+## 1. Current Implemented Flows (Phase 0 – Phase 1 Step 1.1)
 
-Repository CI and local Mac inference smoke tooling are implemented at Step 0.3.
+Repository CI, local Mac inference smoke tooling, and the Supabase database schema / atomic job-claiming RPC / RLS & Storage boundary are implemented through Step 1.1.
+
+### Flow C-03 — Atomic Job Claiming & RLS Boundary (`claim_pipeline_job`)
+- **Entry point:** Worker daemon or cloud fallback calls `POST /rest/v1/rpc/claim_pipeline_job` with `service_role` key (`p_node_id`, `p_node_capabilities`); mobile/web clients access tables via Supabase Auth JWT (`authenticated` role)
+- **Chain:** `supabase/migrations/001_initial_schema.sql` (7 core tables + Realtime publication on `pipeline_jobs`) → `supabase/migrations/002_rpc_and_rls.sql` → `public.claim_pipeline_job()` (`SELECT ... FOR UPDATE SKIP LOCKED LIMIT 1` matching `queued` or stale in-flight jobs with heartbeat >10 min old and eligible `target_node`) → `UPDATE public.pipeline_jobs SET status='collecting', claimed_by_node=p_node_id, claimed_at=now(), heartbeat_at=now()` → returns 0 or 1 claimed row; RLS policies enforce per-user `user_profiles`/`user_events`, read-only `briefs`/`topics`/`topic_localizations`, manual-only queued `pipeline_jobs` insert, and `brief-audio` private bucket read-only for `authenticated`.
+- **State mutated:** `pipeline_jobs` (`status`, `claimed_by_node`, `claimed_at`, `heartbeat_at`, `error_message`, `updated_at`); `storage.buckets` (`brief-audio`).
+- **Failure behavior:** Empty/null `p_node_id` raises a PL/pgSQL exception; `PUBLIC`/`anon`/`authenticated` cannot execute `claim_pipeline_job`; `anon` table privileges are revoked so unauthenticated requests fail cleanly; concurrent callers skip locked rows and receive 0 rows instead of double-claiming.
 
 ### Flow C-01 — Continuous Integration Check
 - **Entry point:** Pull request or push to `main` / `dev` (`.github/workflows/ci.yml`)
