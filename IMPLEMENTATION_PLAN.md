@@ -92,7 +92,7 @@ LIVE_ACTIVE
   * \[x\] 0.1.4 Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) running lint, typecheck, and unit tests for `worker/`, `supabase/functions/`, and `mobile/` on every PR.
 * **\[x\] Step 0.2 — Initialize Governance & Verification Docs** (`PR #2`)
   * \[x\] 0.2.1 Commit `CONTEXT.md`, `IMPLEMENTATION_PLAN.md`, `STATE.md`, `DECISIONS.md`, `docs/FLOWS.md`, and `docs/VERIFICATION.md` (using Section 3 blueprint below). *(Note: `step.0.2` also includes `worker/uv.lock` commit `e327a37`.)*
-* **\[x\] Step 0.3 — Local Mac Inference Smoke Tooling** (`PR #__`)
+* **\[x\] Step 0.3 — Local Mac Inference Smoke Tooling** (`PR #3`)
   * \[x\] 0.3.1 Create `worker/scripts/setup_mac_node.md` and `worker/scripts/smoke_local_mlx.py` to validate local `vllm-mlx` (`/v1/chat/completions` JSON output + `/v1/audio/speech` for `Kokoro` EN and `Chatterbox` FR).
   * \[x\] 0.3.2 Verify `brew install espeak-ng` and `vllm-mlx[audio]` installation on at least one Mac node. *(Verified live on Apple M4 24GB: `vllm-mlx==0.7.0`, `espeak-ng 1.52.0`, `Qwen2.5-1.5B-Instruct-4bit` 2.53s JSON, Kokoro EN 2.26s / 8.60s MP3, Chatterbox FR 7.47s / 9.68s MP3; see ADR-009.)*
   * **Automated Tests:** CI passes on empty test suites; `smoke_local_mlx.py` supports `--mock` flag for CI validation.
@@ -103,8 +103,8 @@ LIVE_ACTIVE
 
 **Goal:** Stand up the entire database schema, RLS security, Storage bucket, seeded R&D presets, and race-free job claiming.
 
-* **\[ \] Step 1.1 — Core Database Migrations** (`PR #__`)
-  * \[ \] 1.1.1 Create `supabase/migrations/001_initial_schema.sql`:
+* **\[x\] Step 1.1 — Core Database Migrations** (`PR #__`)
+  * \[x\] 1.1.1 Create `supabase/migrations/001_initial_schema.sql`:
     * `user_profiles` (`user_id` FK `auth.users`, `preferred_language` `'en'|'fr'`, `preferred_speed`, `email`, `expo_push_token`, `live_google_search_enabled` bool, `active_config_id`).
     * `pipeline_configs` (`id`, `name`, `is_active`, `target_node` `'any_local'|'m5'|'m4'|'cloud'`, `llm_preset`, `prompt_preset_id`, `tts_config_json` `{en: {provider, model, voice}, fr: {provider, model, voice}}`, `enabled_languages` `['en','fr']`, `pregenerate_deep_dives` bool, `live_model` `'gemini-4-live'|'gemini-3.8-live'`, `live_google_search_enabled` bool).
     * `pipeline_jobs` (`id`, `job_type` `'daily_brief'|'manual_brief'|'on_demand_deep_dive'`, `status` `'queued'|'collecting'|'filtering'|'scripting'|'tts'|'ready'|'failed'`, `target_node`, `config_snapshot` JSONB, `claimed_by_node`, `claimed_at`, `heartbeat_at`, `error_message`, `brief_id`, `created_at`).
@@ -112,10 +112,10 @@ LIVE_ACTIVE
     * `topics` (`id`, `brief_id`, `position`, `sub_theme`, `impact_score`, `source_url`, `source_name`, `raw_excerpt`, `key_facts` JSONB).
     * `topic_localizations` (`id`, `topic_id`, `language` `'en'|'fr'`, `title`, `script_text`, `audio_path`, `duration_sec`, `deep_dive_script`, `deep_dive_audio_path`, `deep_dive_duration_sec`, `tts_provenance` JSONB, UNIQUE `(topic_id, language)`).
     * `user_events` (`id`, `user_id`, `topic_id`, `language`, `event_type` `'play'|'complete'|'skip'|'deep_dive_audio'|'deep_dive_link'|'live_agent_start'|'live_agent_end'`, `position_sec`, `metadata` JSONB, `created_at`).
-  * \[ \] 1.1.2 Create `supabase/migrations/002_rpc_and_rls.sql`:
+  * \[x\] 1.1.2 Create `supabase/migrations/002_rpc_and_rls.sql`:
     * Postgres RPC `claim_pipeline_job(p_node_id text, p_node_capabilities text[])` using `SELECT ... FOR UPDATE SKIP LOCKED` to atomically claim eligible `queued` jobs (and reclaim stale jobs with dead heartbeats >10 min).
     * Strict RLS policies: authenticated dev users can read briefs/topics/configs, update their own `user_profiles`, insert `user_events` and manual `pipeline_jobs`, and update `pipeline_configs`. Worker uses `service_role` key.
-  * \[ \] 1.1.3 Configure Supabase Storage bucket `brief-audio` (authenticated read or signed URLs, service-role write).
+  * \[x\] 1.1.3 Configure Supabase Storage bucket `brief-audio` (authenticated read or signed URLs, service-role write). *(Defined in `002_rpc_and_rls.sql` with `public = false`, `50 MiB` MP3 limit, and `brief_audio_authenticated_read` policy on `storage.objects`.)*
 * **\[ \] Step 1.2 — Seed R&D Presets & Dev Accounts** (`PR #__`)
   * \[ \] 1.2.1 Create `supabase/seed.sql` with 3 initial `pipeline_configs` presets:
     1. `local_m5_default` (Local M5 `mlx-community/Qwen3.5-27B-MLX-4bit`, Kokoro EN + Chatterbox FR, `pregenerate_deep_dives=true`).
