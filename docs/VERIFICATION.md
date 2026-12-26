@@ -46,6 +46,10 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 7 source files)
 - `uv run --offline --no-sync --directory worker pytest -v` → passed (15 passed, 1 skipped live Supabase check; 100% coverage on `src/`)
 
+### Step 1.2.2 — 2-Dev Auth Account Setup Docs (`supabase/README.md`)
+- Documented local/hosted migrations & seed, Studio UI + Admin API account creation, disabling public signups, `public.user_profiles` bootstrap SQL, Block B verification commands, and security invariants.
+- `supabase status` → CLI `3.8.0` installed; Docker/Podman not installed and no remote project linked yet (live Block B remains ready to execute once connected).
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]
