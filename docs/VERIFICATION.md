@@ -40,6 +40,12 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed
 - **Live Block B status:** `supabase` CLI is not yet installed on this Mac; `test_live_supabase_claim_pipeline_job_concurrency` in `worker/tests/test_job_claiming.py` is ready to run as soon as `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set after `supabase db reset`.
 
+### Step 1.2.1 — Seed R&D Pipeline Presets (`supabase/seed.sql`)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (8 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 7 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (15 passed, 1 skipped live Supabase check; 100% coverage on `src/`)
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]

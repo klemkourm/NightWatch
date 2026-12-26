@@ -4,22 +4,25 @@
 
 ## 1. Status Overview
 
-- **Active Phase:** Phase 1 — Supabase Control Plane, Schema & Atomic Job Queue (Step 1.1 implemented, awaiting PR)
-- **Active Branch:** `step.1.1` (branched from `dev`)
-- **Last Completed Merge on `dev`:** PR #3 (`step.0.3`) — local Mac `vllm-mlx` smoke tooling & live M4 verification
+- **Active Phase:** Phase 1 — Supabase Control Plane, Schema & Atomic Job Queue (Step 1.2 in progress, substep 1.2.1 done)
+- **Active Branch:** `step.1.2` (branched from `dev` at `dc1f2b5`)
+- **Last Completed Merge on `dev`:** PR #5 (`step.1.1`) — core DB migrations, atomic job-claiming RPC, RLS & `brief-audio` storage
 - **Last Completed Merge on `main`:** PR #4 (`dev` → `main`) — Phase 0 complete
 
 ## 2. Completed Steps
 
 - **Phase 0 (Steps 0.1–0.3, `PR #1`–`PR #4`):** Monorepo skeleton, Python (`uv`/`ruff`/`mypy --strict`/`pytest` ≥80% cov) & Expo SDK 58+ TypeScript toolchains, GitHub Actions CI, governance docs, and `worker/scripts/smoke_local_mlx.py` (verified live on Mac M4 24GB with `vllm-mlx 0.7.0`, Kokoro EN, Chatterbox FR; ADR-009).
-- **Step 1.1 — Core Database Migrations** (in current branch `step.1.1`, awaiting PR)
-  - Created `supabase/migrations/001_initial_schema.sql`: `pipeline_configs`, `user_profiles`, `briefs`, `pipeline_jobs` (with conditional Supabase Realtime publication), `topics`, `topic_localizations`, `user_events`, `set_updated_at()` triggers, `CHECK` constraints, and indexes.
-  - Created `supabase/migrations/002_rpc_and_rls.sql`: atomic `public.claim_pipeline_job(p_node_id text, p_node_capabilities text[])` RPC (`FOR UPDATE SKIP LOCKED` + >10 min stale heartbeat reclaim, restricted to `service_role`), RLS enabled on all 7 tables, `anon` privileges revoked, strict `authenticated` policies, and private `brief-audio` Storage bucket (`authenticated` read, `service_role` write).
-  - Added `worker/tests/test_job_claiming.py`: offline SQL schema/RPC/RLS/storage validation, async `respx` concurrency + `401` contract test, and opt-in live Supabase Block B test (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`).
+- **Step 1.1 — Core Database Migrations (`PR #5`):**
+  - `supabase/migrations/001_initial_schema.sql`: 7 core tables, `set_updated_at()` triggers, `CHECK` constraints, indexes, and conditional Realtime publication on `pipeline_jobs`.
+  - `supabase/migrations/002_rpc_and_rls.sql`: atomic `public.claim_pipeline_job()` RPC (`FOR UPDATE SKIP LOCKED` + >10 min stale heartbeat reclaim, `service_role` only), RLS on all 7 tables, `anon` revoked, strict `authenticated` policies, and private `brief-audio` Storage bucket.
+  - `worker/tests/test_job_claiming.py`: offline SQL validation, async `respx` concurrency + `401` contract test, and opt-in live Block B test.
+- **Step 1.2.1 — Seed R&D Presets (current branch `step.1.2`):**
+  - Created idempotent `supabase/seed.sql` seeding `local_m5_default` (active default, Qwen3.5 27B 4-bit, Kokoro EN / Chatterbox FR, deep dives ON), `local_m4_fast` (Qwen3.5 9B 4-bit, Kokoro EN / Chatterbox FR, deep dives ON), and `cloud_benchmark` (Gemini 3.8 Flash + Gemini 3.8 Flash TTS, deep dives OFF).
+  - Added `worker/tests/test_seed_presets.py` validating idempotency, schema `CHECK` constraints, JSONB TTS payloads, and preset invariants.
 
 ## 3. Not Yet Implemented
 
-- `supabase/seed.sql` (3 R&D presets) and `supabase/README.md` (2-dev Auth account setup) (Step 1.2).
+- `supabase/README.md` (2-dev Auth account creation docs) — **Step 1.2.2**.
 - Python worker pipeline modules (`config.py`, `storage.py`, `schemas.py`, `clients/`, `collector.py`, `agents/`, `pipeline.py`, `cli.py`, `daemon.py`) and `.github/workflows/daily_scheduler_and_fallback.yml` (Phases 2–3).
 - Deno Edge Functions (`mint-live-token`, `send-topic-link`, `request-deep-dive`) (Phase 4).
 - Expo app screens, Supabase client, `expo-audio` playback controller, `audioSessionMachine.ts`, and Gemini Live transport (Phases 5–7).
@@ -38,9 +41,9 @@
 ## 5. Known Gaps / Environment Notes
 
 - `npm --prefix mobile install` reports peer warning (`jest-watch-typeahead@3.0.1` expects `jest@^30.0.0`, project pins `jest@^29.7.0`); non-blocking.
-- `supabase` CLI and `deno` are not yet installed on this Mac; live Block B (`supabase db reset` + `test_live_supabase_claim_pipeline_job_concurrency`) should be run once local Supabase or a staging project is connected.
+- `supabase` CLI `3.8.0` is installed locally; live Block B (`supabase db reset` + `test_live_supabase_claim_pipeline_job_concurrency`) should be run once the local stack/Docker or staging project is connected.
+- `supabase/.gitignore`, `supabase/config.jsonc`, and the default `supabase/README.md` exist untracked in the working tree from `supabase init` (to be handled separately / in Step 1.2.2).
 
 ## 6. Exact Next Step
 
-- Open and merge PR for `step.1.1` → `dev`.
-- Branch `step.1.2` off `dev` to implement **Phase 1, Step 1.2** (`supabase/seed.sql` with `local_m5_default`, `local_m4_fast`, `cloud_benchmark` presets and `supabase/README.md` for 2-dev Auth account setup).
+- Implement **Step 1.2.2**: document 2-dev Auth account creation in `supabase/README.md`, run full verification checks (including live Block B if available), commit on `step.1.2`, and open PR `step.1.2` → `dev`.
