@@ -4,51 +4,46 @@
 
 ## 1. Status Overview
 
-- **Active Phase:** Phase 0 — Complete (ready to merge `step.0.3` → `dev`, then `dev` → `main`)
-- **Active Branch:** `step.0.3` (branched from `dev`)
-- **Last Completed Merge on `dev`:** PR #2 (`step.0.2`) — governance docs (`STATE.md`, `DECISIONS.md`, `docs/FLOWS.md`, `docs/VERIFICATION.md`) + `worker/uv.lock`
-- **Last Completed Merge on `main`:** Bootstrap commit `13d7d93` (`CONTEXT.md`, `IMPLEMENTATION_PLAN.md`)
+- **Active Phase:** Phase 1 — Supabase Control Plane, Schema & Atomic Job Queue (Steps 1.1–1.2 complete, `step.1.2` ready for PR)
+- **Active Branch:** `step.1.2` (branched from `dev` at `dc1f2b5`)
+- **Last Completed Merge on `dev`:** PR #5 (`step.1.1`) — core DB migrations, atomic job-claiming RPC, RLS & `brief-audio` storage
+- **Last Completed Merge on `main`:** PR #4 (`dev` → `main`) — Phase 0 complete
 
 ## 2. Completed Steps
 
-- **Step 0.1 — Monorepo & Tooling Setup** (`PR #1`)
-  - Directory skeleton: `worker/`, `supabase/`, `mobile/`, `docs/`, `.github/workflows/`.
-  - `worker/pyproject.toml` (`uv`, Python `>=3.11`, `ruff`, `mypy --strict`, `pytest`, `pytest-cov` fail_under 80%, `pytest-asyncio`, `respx`) + `worker/src/__init__.py` + `worker/tests/test_smoke.py`.
-  - `mobile/` (Expo SDK `~58.0.0`, `expo-audio`, React Native `~0.88.0`, strict `tsconfig.json`, `eslint`, `jest`, `jest-expo`, `@testing-library/react-native`) + `mobile/App.tsx` + `mobile/src/services/index.ts` + `mobile/__tests__/smoke.test.ts`.
-  - `supabase/functions/deno.json` (strict TS, lint, fmt config) and empty `supabase/migrations/`.
-  - `.github/workflows/ci.yml` running Worker, Supabase Edge Functions (skipped when no `.ts` files), and Mobile checks on PRs and pushes to `main`/`dev` (using `actions/checkout@v6`).
-- **Step 0.2 — Initialize Governance & Verification Docs** (`PR #2`)
-  - Initialized `STATE.md`, `DECISIONS.md`, `docs/FLOWS.md`, `docs/VERIFICATION.md`, and `worker/uv.lock`.
-- **Step 0.3 — Local Mac Inference Smoke Tooling** (in current branch `step.0.3`, awaiting PR)
-  - Created `worker/scripts/setup_mac_node.md` and `worker/scripts/smoke_local_mlx.py` (with `--mock` CI flag and automatic `wav → mp3` transcoding via `ffmpeg`).
-  - Added `worker/tests/test_smoke_local_mlx.py` (9 unit tests), extended `ruff`/`mypy` to cover `scripts`, and added `smoke_local_mlx.py --mock` to `.github/workflows/ci.yml`.
-  - Verified live on Apple M4 24GB (`espeak-ng 1.52.0`, `ffmpeg 9.1_1`, `uv 0.14.0`, `vllm-mlx 0.7.0`, `mlx 0.33.0`, `mlx-audio 0.6.13`): LLM JSON (`Qwen2.5-1.5B-Instruct-4bit`, 2.53s), Kokoro EN (2.26s → 8.60s MP3), Chatterbox FR (7.47s → 9.68s MP3). Recorded `ADR-009`.
+- **Phase 0 (Steps 0.1–0.3, `PR #1`–`PR #4`):** Monorepo skeleton, Python (`uv`/`ruff`/`mypy --strict`/`pytest` ≥80% cov) & Expo SDK 58+ TypeScript toolchains, GitHub Actions CI, governance docs, and `worker/scripts/smoke_local_mlx.py` (verified live on Mac M4 24GB with `vllm-mlx 0.7.0`, Kokoro EN, Chatterbox FR; ADR-009).
+- **Step 1.1 — Core Database Migrations (`PR #5`):**
+  - `supabase/migrations/001_initial_schema.sql`: 7 core tables, `set_updated_at()` triggers, `CHECK` constraints, indexes, and conditional Realtime publication on `pipeline_jobs`.
+  - `supabase/migrations/002_rpc_and_rls.sql`: atomic `public.claim_pipeline_job()` RPC (`FOR UPDATE SKIP LOCKED` + >10 min stale heartbeat reclaim, `service_role` only), RLS on all 7 tables, `anon` revoked, strict `authenticated` policies, and private `brief-audio` Storage bucket.
+  - `worker/tests/test_job_claiming.py`: offline SQL validation, async `respx` concurrency + `401` contract test, and opt-in live Block B test.
+- **Step 1.2 — Seed R&D Presets & Dev Accounts (current branch `step.1.2`, awaiting PR):**
+  - **1.2.1:** Idempotent `supabase/seed.sql` (`local_m5_default` active default, `local_m4_fast`, `cloud_benchmark`) + `worker/tests/test_seed_presets.py`.
+  - **1.2.2:** `supabase/README.md` documenting local/hosted migration + seed commands, 2-dev Auth account creation (Studio UI & Admin API), disabling public signups, `user_profiles` bootstrap SQL, Block B verification, and security invariants.
 
 ## 3. Not Yet Implemented
 
-- No Supabase SQL migrations, RLS policies, RPCs, Storage bucket config, or `seed.sql` (Phase 1).
-- No Python worker pipeline modules (`config.py`, `storage.py`, `schemas.py`, `clients/`, `collector.py`, `agents/`, `pipeline.py`, `cli.py`, `daemon.py`) (Phases 2–3).
-- No Deno Edge Functions (`mint-live-token`, `send-topic-link`, `request-deep-dive`) (Phase 4).
-- No Expo app screens, Supabase client, `expo-audio` playback controller, `audioSessionMachine.ts`, or Gemini Live transport (Phases 5–7).
-- No scheduled/fallback GitHub Actions workflow (`.github/workflows/daily_scheduler_and_fallback.yml`) (Phase 3).
+- Python worker pipeline modules (`config.py`, `storage.py`, `schemas.py`, `clients/`, `collector.py`, `agents/`, `pipeline.py`, `cli.py`, `daemon.py`) and `.github/workflows/daily_scheduler_and_fallback.yml` (Phases 2–3).
+- Deno Edge Functions (`mint-live-token`, `send-topic-link`, `request-deep-dive`) (Phase 4).
+- Expo app screens, Supabase client, `expo-audio` playback controller, `audioSessionMachine.ts`, and Gemini Live transport (Phases 5–7).
 
 ## 4. Active Architectural Constraints
 
 - **OpenAI-compatible worker boundary:** Worker calls `/v1/chat/completions` and `/v1/audio/speech` over HTTP only — never MLX-specific bindings (ADR-001).
 - **`vllm-mlx` 0.7.0 TTS contract:** Send query params + JSON body to `/v1/audio/speech` and transcode `RIFF/WAVE` responses to MP3 via `ffmpeg` when needed; local `vllm-mlx` venv pins `misaki[en]`, `espeakng-loader`, `torch<2.10` (ADR-009).
 - **Zero inbound Mac traffic:** Local nodes bind `vllm-mlx` to `127.0.0.1` and pull jobs atomically via Postgres `FOR UPDATE SKIP LOCKED` (`claim_pipeline_job`); GitHub Actions runs cloud fallback with the same worker (ADR-002).
-- **Storage abstraction:** Audio `.mp3` storage goes through `worker/src/storage.py` (Supabase Storage now, Cloudflare R2 swappable later) (ADR-003).
+- **Storage abstraction:** Audio `.mp3` storage goes through `worker/src/storage.py` (Supabase Storage `brief-audio` now, Cloudflare R2 swappable later) (ADR-003).
 - **Gemini Live security:** Ephemeral tokens (`uses: 1`) minted server-side via `mint-live-token` on `v1beta` with `liveConnectConstraints`; master API key never exposed; fresh token on every reconnect (ADR-004).
 - **Deterministic mobile audio state machine:** Playback, Dive Deeper, and Live Agent handoffs must be governed by `mobile/src/services/audioSessionMachine.ts` (ADR-005).
 - **No raw prompt editing on mobile:** Dev Settings exposes versioned `prompt_preset_id` dropdowns and toggles only (ADR-006).
 - **CI & testing:** Zero paid API calls in automated tests; minimum 80% line coverage on `worker/src/` and `mobile/src/services/`.
+- **PR summaries:** Every PR summary must include a listing of implemented features (ADR-010).
 
 ## 5. Known Gaps / Environment Notes
 
 - `npm --prefix mobile install` reports peer warning (`jest-watch-typeahead@3.0.1` expects `jest@^30.0.0`, project pins `jest@^29.7.0`); non-blocking.
-- `deno` and `supabase` CLI are not yet installed on this Mac (needed starting in Phase 1 and Phase 4).
+- `supabase` CLI `3.8.0` is installed locally, but neither Docker nor Podman is installed and no remote project is linked yet; live Block B (`supabase db reset` + `test_live_supabase_claim_pipeline_job_concurrency`) should be run once Docker/Podman or a hosted staging project is connected.
 
 ## 6. Exact Next Step
 
-- Open and merge PR for `step.0.3` → `dev`, then merge `dev` → `main` to close **Phase 0**.
-- Branch `step.1.1` off `dev` to begin **Phase 1, Step 1.1** (`supabase/migrations/001_initial_schema.sql`, `002_rpc_and_rls.sql`, and `brief-audio` Storage bucket config).
+- Push `step.1.2`, open and merge PR `step.1.2` → `dev` (completing Phase 1; optionally merge `dev` → `main` after live Block B sign-off).
+- Branch `step.2.1` off `dev` to implement **Phase 2, Step 2.1** (`worker/src/config.py`, `worker/src/storage.py`, `worker/src/schemas.py`).
