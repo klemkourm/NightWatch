@@ -103,7 +103,7 @@ LIVE_ACTIVE
 
 **Goal:** Stand up the entire database schema, RLS security, Storage bucket, seeded R&D presets, and race-free job claiming.
 
-* **\[x\] Step 1.1 — Core Database Migrations** (`PR #__`)
+* **\[x\] Step 1.1 — Core Database Migrations** (`PR #5`)
   * \[x\] 1.1.1 Create `supabase/migrations/001_initial_schema.sql`:
     * `user_profiles` (`user_id` FK `auth.users`, `preferred_language` `'en'|'fr'`, `preferred_speed`, `email`, `expo_push_token`, `live_google_search_enabled` bool, `active_config_id`).
     * `pipeline_configs` (`id`, `name`, `is_active`, `target_node` `'any_local'|'m5'|'m4'|'cloud'`, `llm_preset`, `prompt_preset_id`, `tts_config_json` `{en: {provider, model, voice}, fr: {provider, model, voice}}`, `enabled_languages` `['en','fr']`, `pregenerate_deep_dives` bool, `live_model` `'gemini-4-live'|'gemini-3.8-live'`, `live_google_search_enabled` bool).
@@ -116,12 +116,12 @@ LIVE_ACTIVE
     * Postgres RPC `claim_pipeline_job(p_node_id text, p_node_capabilities text[])` using `SELECT ... FOR UPDATE SKIP LOCKED` to atomically claim eligible `queued` jobs (and reclaim stale jobs with dead heartbeats >10 min).
     * Strict RLS policies: authenticated dev users can read briefs/topics/configs, update their own `user_profiles`, insert `user_events` and manual `pipeline_jobs`, and update `pipeline_configs`. Worker uses `service_role` key.
   * \[x\] 1.1.3 Configure Supabase Storage bucket `brief-audio` (authenticated read or signed URLs, service-role write). *(Defined in `002_rpc_and_rls.sql` with `public = false`, `50 MiB` MP3 limit, and `brief_audio_authenticated_read` policy on `storage.objects`.)*
-* **\[ \] Step 1.2 — Seed R&D Presets & Dev Accounts** (`PR #__`)
-  * \[ \] 1.2.1 Create `supabase/seed.sql` with 3 initial `pipeline_configs` presets:
+* **\[x\] Step 1.2 — Seed R&D Presets & Dev Accounts** (`PR #__`)
+  * \[x\] 1.2.1 Create `supabase/seed.sql` with 3 initial `pipeline_configs` presets:
     1. `local_m5_default` (Local M5 `mlx-community/Qwen3.5-27B-MLX-4bit`, Kokoro EN + Chatterbox FR, `pregenerate_deep_dives=true`).
     2. `local_m4_fast` (Local M4 `mlx-community/Qwen3.5-9B-MLX-4bit`, Kokoro EN + Chatterbox FR, `pregenerate_deep_dives=true`).
     3. `cloud_benchmark` (Gemini Flash/Hydrogen + Cloud TTS, `pregenerate_deep_dives=false`).
-  * \[ \] 1.2.2 Document 2-dev Auth account creation in `supabase/README.md`.
+  * \[x\] 1.2.2 Document 2-dev Auth account creation in `supabase/README.md`.
   * **Automated Tests:** SQL migration validation + Python/pgTAP concurrency test verifying `claim_pipeline_job` never hands the same job to two simultaneous callers.
 
 ---
