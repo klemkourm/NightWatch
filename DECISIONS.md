@@ -49,3 +49,8 @@
 - **Decision:** Worker TTS requests to `/v1/audio/speech` send parameters in both query params and JSON body, detect `RIFF/WAVE` payloads when `mp3` is requested, and transcode `wav → mp3` via `ffmpeg`; local `vllm-mlx` venvs pin `misaki[en]`, `espeakng-loader`, and `torch<2.10`.
 - **Why:** Verified live on Apple M4 in Step 0.3.2: `vllm-mlx==0.7.0` defines FastAPI query params on `/v1/audio/speech`, returns WAV bytes even for `response_format=mp3`, and Kokoro requires `espeakng_loader` plus `torch.jit.script` (removed in `torch>=2.16`).
 - **Permanent Constraint:** `worker/src/clients/tts_client.py` (Phase 2) must remain compatible with both query-param/WAV-returning local `vllm-mlx` and JSON/MP3-returning Cloud TTS endpoints without branching on MLX Python bindings.
+
+### ADR-010 — Feature Listing in Every Pull Request Summary
+- **Decision:** Every Pull Request summary must include a clear bulleted listing of the features implemented in that PR.
+- **Why:** Improves reviewer clarity, release traceability, and handoff visibility between the two developers across step-by-step PRs.
+- **Permanent Constraint:** Never open or merge a PR without a dedicated implemented-features section in its summary body.

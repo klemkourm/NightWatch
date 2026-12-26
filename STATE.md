@@ -36,12 +36,12 @@
 - **Deterministic mobile audio state machine:** Playback, Dive Deeper, and Live Agent handoffs must be governed by `mobile/src/services/audioSessionMachine.ts` (ADR-005).
 - **No raw prompt editing on mobile:** Dev Settings exposes versioned `prompt_preset_id` dropdowns and toggles only (ADR-006).
 - **CI & testing:** Zero paid API calls in automated tests; minimum 80% line coverage on `worker/src/` and `mobile/src/services/`.
+- **PR summaries:** Every PR summary must include a listing of implemented features (ADR-010).
 
 ## 5. Known Gaps / Environment Notes
 
 - `npm --prefix mobile install` reports peer warning (`jest-watch-typeahead@3.0.1` expects `jest@^30.0.0`, project pins `jest@^29.7.0`); non-blocking.
 - `supabase` CLI `3.8.0` is installed locally, but neither Docker nor Podman is installed and no remote project is linked yet; live Block B (`supabase db reset` + `test_live_supabase_claim_pipeline_job_concurrency`) should be run once Docker/Podman or a hosted staging project is connected.
-- `supabase/.gitignore` and `supabase/config.jsonc` remain untracked in the working tree from `supabase init`.
 
 ## 6. Exact Next Step
 
