@@ -48,7 +48,16 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 
 ### Step 1.2.2 — 2-Dev Auth Account Setup Docs (`supabase/README.md`)
 - Documented local/hosted migrations & seed, Studio UI + Admin API account creation, disabling public signups, `public.user_profiles` bootstrap SQL, Block B verification commands, and security invariants.
-- `supabase status` → CLI `3.8.0` installed; Docker/Podman not installed and no remote project linked yet (live Block B remains ready to execute once connected).
+- **Live Block B verified on Mac (Supabase CLI `3.8.0`, Docker `28.5.1`, Postgres `17.12`):** `supabase start && supabase db reset` applied `001_initial_schema.sql`, `002_rpc_and_rls.sql`, and `seed.sql` cleanly; `test_live_supabase_claim_pipeline_job_concurrency` passed (`16/16` passed); `GET /rest/v1/briefs` returned `401` (unauthenticated & `anon`), `POST /rest/v1/rpc/claim_pipeline_job` returned `401` (`anon`), all 3 seeded presets present, `brief-audio` bucket private (`50 MiB`, MP3).
+
+### Step 2.1 — Worker Config, Storage Abstraction & Pydantic v2 Schemas
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (14 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 13 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` (offline CI) → passed (`28 passed, 2 skipped`, `99.69%` coverage on `src/`)
+- `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY=<local_demo_key> uv run --offline --no-sync --directory worker pytest -v` (live local Supabase) → passed (`30 passed, 0 skipped`, `99.69%` coverage on `src/`, including live `brief-audio` MP3 upload → signed URL download → delete)
+- `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_ci` → passed
+- `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed (`100%` coverage)
 
 ---
 

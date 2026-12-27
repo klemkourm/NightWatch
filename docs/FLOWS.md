@@ -6,9 +6,15 @@
 
 ---
 
-## 1. Current Implemented Flows (Phase 0 – Phase 1 Step 1.1)
+## 1. Current Implemented Flows (Phase 0 – Phase 2 Step 2.1)
 
-Repository CI, local Mac inference smoke tooling, and the Supabase database schema / atomic job-claiming RPC / RLS & Storage boundary are implemented through Step 1.1.
+Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, and the Python worker's configuration, Pydantic v2 schemas, and audio storage interface are implemented through Step 2.1.
+
+### Flow C-04 — Worker Audio Storage Upload & Signed Playback URL (`AudioStorage`)
+- **Entry point:** Worker TTS stage (Phase 3) or storage tests call `SupabaseAudioStorage.upload_mp3(object_path, audio_bytes)` and `get_playback_url(object_path, expires_in_sec)` (`worker/src/storage.py`)
+- **Chain:** `WorkerSettings` (`worker/src/config.py`) provides `supabase_url`, `supabase_service_role_key`, `supabase_audio_bucket` (`brief-audio`), and `signed_url_ttl_sec` → `normalize_object_path()` validates object key → `POST /storage/v1/object/{bucket}/{path}` (`Content-Type: audio/mpeg`, `x-upsert: true`, `service_role` Bearer JWT) → `POST /storage/v1/object/sign/{bucket}/{path}` (`{"expiresIn": ttl}`) → returns absolute signed playback URL.
+- **State mutated:** Writes `.mp3` blob into Supabase Storage bucket `brief-audio` and registers object metadata in `storage.objects`.
+- **Failure behavior:** Empty `audio_bytes`, invalid/traversal `object_path`, or non-positive TTL raise `ValueError` before any network call; non-2xx HTTP responses or malformed sign payloads raise `StorageError` with HTTP status and body details.
 
 ### Flow C-03 — Atomic Job Claiming & RLS Boundary (`claim_pipeline_job`)
 - **Entry point:** Worker daemon or cloud fallback calls `POST /rest/v1/rpc/claim_pipeline_job` with `service_role` key (`p_node_id`, `p_node_capabilities`); mobile/web clients access tables via Supabase Auth JWT (`authenticated` role)

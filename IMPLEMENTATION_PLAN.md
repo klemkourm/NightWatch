@@ -130,10 +130,10 @@ LIVE_ACTIVE
 
 **Goal:** Build rock-solid, strictly typed, fully tested building blocks before wiring agent prompts.
 
-* **\[ \] Step 2.1 — Configuration, Schemas & Storage Interface** (`PR #__`)
-  * \[ \] 2.1.1 Implement `worker/src/config.py` (Pydantic Settings for Supabase, Node ID `m5`/`m4`/`cloud`, local `vllm-mlx` base URL, Cloud API keys, model preset registry).
-  * \[ \] 2.1.2 Implement `worker/src/storage.py` defining `AudioStorage` protocol + `SupabaseAudioStorage` implementation (`upload_mp3`, `get_playback_url`).
-  * \[ \] 2.1.3 Implement `worker/src/schemas.py` (Pydantic v2 models for raw articles, `SignalSelectionOutput`, `OralScriptOutput`, `DeepDiveOutput`, `RunProvenance`).
+* **\[x\] Step 2.1 — Configuration, Schemas & Storage Interface** (`PR #__`)
+  * \[x\] 2.1.1 Implement `worker/src/config.py` (Pydantic Settings for Supabase, Node ID `m5`/`m4`/`cloud`, local `vllm-mlx` base URL, Cloud API keys, model preset registry). *(Also added `worker/.env.example` per ADR-011.)*
+  * \[x\] 2.1.2 Implement `worker/src/storage.py` defining `AudioStorage` protocol + `SupabaseAudioStorage` implementation (`upload_mp3`, `get_playback_url`). *(Verified live against local Supabase `brief-audio` bucket.)*
+  * \[x\] 2.1.3 Implement `worker/src/schemas.py` (Pydantic v2 models for raw articles, `SignalSelectionOutput`, `OralScriptOutput`, `DeepDiveOutput`, `RunProvenance`).
 * **\[ \] Step 2.2 — OpenAI-Compatible LLM & TTS Clients** (`PR #__`)
   * \[ \] 2.2.1 Implement `worker/src/clients/llm_client.py`: wraps OpenAI-compatible `/v1/chat/completions` (targeting local `vllm-mlx` or cloud endpoint), enforces structured JSON output (`response_format` JSON schema) with automatic 1-retry repair on malformed local JSON, handles thinking-mode models (e.g., Qwen3.5 `enable_thinking: false` / `<think>` stripping on strict-JSON stages), and captures latency + prompt/completion token counts.
   * \[ \] 2.2.2 Implement `worker/src/clients/tts_client.py`: wraps OpenAI-compatible `/v1/audio/speech` (`response_format="mp3"` or `wav`→`mp3` via `ffmpeg`/`pydub`), handles automatic sentence-boundary chunking if script exceeds `vllm-mlx`'s 4096-character default cap, and measures exact audio duration via `mutagen`.
