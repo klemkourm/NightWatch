@@ -6,9 +6,15 @@
 
 ---
 
-## 1. Current Implemented Flows (Phase 0 – Phase 2 Step 2.2.1)
+## 1. Current Implemented Flows (Phase 0 – Phase 2 Step 2.2)
 
-Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, and the Python worker's configuration, Pydantic v2 schemas, audio storage interface, and OpenAI-compatible LLM client are implemented through Step 2.2.1.
+Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, and the Python worker's configuration, Pydantic v2 schemas, audio storage interface, and OpenAI-compatible LLM & TTS clients are implemented through Step 2.2.
+
+### Flow C-06 — OpenAI-Compatible TTS Client (`OpenAICompatibleTTSClient`)
+- **Entry point:** Pipeline TTS stage (Phase 3) calls `OpenAICompatibleTTSClient.from_tts_config(settings, tts_cfg).synthesize(text)` (`worker/src/clients/tts_client.py`)
+- **Chain:** `chunk_text_for_tts()` splits text >4096 chars on sentence boundaries → for each chunk `POST {base_url}/audio/speech` (`response_format="mp3"`, query params + JSON body on `vllm_mlx` per ADR-009; JSON body only on cloud) → if `RIFF/WAVE`, `transcode_wav_to_mp3()` via `ffmpeg` → `is_mp3_bytes()` header check → `stitch_mp3_chunks()` via `ffmpeg` concat/re-encode → `measure_mp3_duration_sec()` via `mutagen.mp3.MP3` → returns `TTSResult`.
+- **State mutated:** Uses a temporary directory inside `stitch_mp3_chunks()` (auto-cleaned); no persistent state mutated.
+- **Failure behavior:** Invalid config/empty text/bad speed raise `ValueError`; HTTP non-200, empty/corrupt audio, missing/failing `ffmpeg`, or `mutagen` parse failures raise `TTSClientError`.
 
 ### Flow C-05 — OpenAI-Compatible Structured LLM Client (`OpenAICompatibleLLMClient`)
 - **Entry point:** Pipeline agents (Phase 3) call `OpenAICompatibleLLMClient.from_preset(settings, preset).generate_structured(...)` (`worker/src/clients/llm_client.py`)

@@ -65,6 +65,13 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 16 source files)
 - `uv run --offline --no-sync --directory worker pytest -v` → passed (`34 passed, 2 skipped` live Supabase checks, **`99.78%` coverage** on `src/`, `llm_client.py` `100%`)
 
+### Step 2.2.2 — OpenAI-Compatible TTS Client (`worker/src/clients/tts_client.py`)
+- Added `mutagen>=1.47.0` (`worker/pyproject.toml` + `worker/uv.lock`, ADR-008).
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (19 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 18 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`42 passed, 2 skipped` live Supabase checks, **`99.10%` coverage** on `src/`, `tts_client.py` `98%`, including real `ffmpeg 9.1` WAV→MP3 + stitch + `mutagen` round-trip)
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]
