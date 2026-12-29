@@ -12,6 +12,7 @@ dependencies = [
     "mutagen>=1.47.0",
     "pydantic>=2.8.0",
     "pydantic-settings>=2.4.0",
+    "trafilatura>=2.0.0",
 ]
 
 [project.optional-dependencies]
