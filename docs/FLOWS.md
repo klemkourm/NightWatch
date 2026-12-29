@@ -6,9 +6,15 @@
 
 ---
 
-## 1. Current Implemented Flows (Phase 0 – Phase 2 Step 2.2)
+## 1. Current Implemented Flows (Phase 0 – Phase 2 Complete)
 
-Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, and the Python worker's configuration, Pydantic v2 schemas, audio storage interface, and OpenAI-compatible LLM & TTS clients are implemented through Step 2.2.
+Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, and all Phase 2 Python worker building blocks (config, schemas, storage abstraction, OpenAI-compatible LLM & TTS clients, and multi-source collector/extractor) are implemented through Step 2.3.
+
+### Flow C-07 — Multi-Source News Collector & Extractor (`SourceCollector`)
+- **Entry point:** Pipeline collecting stage (Phase 3) calls `SourceCollector().collect()` (`worker/src/collector.py`)
+- **Chain:** Concurrently fetches 8 RSS/Atom feeds (`DEFAULT_RSS_FEEDS`: OpenAI, Anthropic, Google DeepMind, Hugging Face, Mistral, ArXiv `cs.AI`/`cs.CL`, Simon Willison) via `parse_feed_xml()` + HackerNews top stories via `_fetch_hackernews()` filtered by `is_ai_relevant()` → filters to 36h lookback window → `normalize_url()` strips `utm_*`/tracking params & fragments → sorts newest-first, deduplicates exact URLs, caps at 60 items → concurrently fetches article HTML (10s timeout/URL) → `extract_body_from_html()` (`trafilatura.extract`) → builds `RawArticle` list (`raw_excerpt` ≤3,000 chars, `full_text` ≤8,000 chars) inside `CollectionResult`.
+- **State mutated:** None (read-only HTTP ingestion returning in-memory `CollectionResult`).
+- **Failure behavior:** Failing RSS feeds, malformed XML, or HN API errors are isolated into `CollectionResult.source_errors` without aborting other sources; per-URL HTML fetch timeouts or extraction failures increment `extraction_failures` and fall back cleanly to the feed summary (`full_text=None`).
 
 ### Flow C-06 — OpenAI-Compatible TTS Client (`OpenAICompatibleTTSClient`)
 - **Entry point:** Pipeline TTS stage (Phase 3) calls `OpenAICompatibleTTSClient.from_tts_config(settings, tts_cfg).synthesize(text)` (`worker/src/clients/tts_client.py`)

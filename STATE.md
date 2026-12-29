@@ -4,9 +4,9 @@
 
 ## 1. Status Overview
 
-- **Active Phase:** Phase 2 — Python Worker: Core Clients, Collectors & Storage Abstraction (Step 2.2 complete, `step.2.2` ready for PR)
-- **Active Branch:** `step.2.2` (branched from `dev` at `ce72317`)
-- **Last Completed Merge on `dev`:** PR #8 (`step.2.1`) — worker config, storage abstraction, Pydantic v2 schemas, ADR-011 & ADR-012
+- **Active Phase:** Phase 2 — Complete (Step 2.3 implemented on `step.2.3`, ready for PR → `dev`, then `dev` → `main`)
+- **Active Branch:** `step.2.3` (branched from `dev` at `f7d83ca`)
+- **Last Completed Merge on `dev`:** `f7d83ca` (`step.2.2`) — OpenAI-compatible LLM & TTS clients (`llm_client.py`, `tts_client.py`)
 - **Last Completed Merge on `main`:** Phase 1 complete
 
 ## 2. Completed Steps
@@ -14,14 +14,15 @@
 - **Phase 0 (Steps 0.1–0.3, `PR #1`–`PR #4`):** Monorepo skeleton, Python (`uv`/`ruff`/`mypy --strict`/`pytest` ≥80% cov) & Expo SDK 58+ TypeScript toolchains, GitHub Actions CI, governance docs, and `worker/scripts/smoke_local_mlx.py` (verified live on Mac M4 24GB with `vllm-mlx 0.7.0`, Kokoro EN, Chatterbox FR; ADR-009).
 - **Phase 1 (Steps 1.1–1.2, `PR #5`–`PR #6`):** `001_initial_schema.sql`, `002_rpc_and_rls.sql` (`claim_pipeline_job` RPC, strict RLS, private `brief-audio` bucket), `seed.sql` (3 R&D presets), `supabase/config.jsonc`, `supabase/README.md`, and live Block B verified on local Supabase Postgres 17.12.
 - **Step 2.1 (`PR #8`):** `worker/src/config.py`, `worker/.env.example`, `worker/src/storage.py` (`AudioStorage` + `SupabaseAudioStorage`, live-verified), `worker/src/schemas.py`, ADR-011, and ADR-012.
-- **Step 2.2 — OpenAI-Compatible LLM & TTS Clients (current branch `step.2.2`, awaiting PR):**
-  - **2.2.1:** `worker/src/clients/llm_client.py` (`OpenAICompatibleLLMClient`, `LLMResult`, `LLMClientError`, JSON Schema `response_format`, Qwen3.5 `enable_thinking: false` + `<think>` stripping, 1-retry repair, `latency_ms` & cumulative `TokenUsage`) + `worker/tests/test_llm_client.py`.
-  - **2.2.2:** Added `mutagen>=1.47.0` (`pyproject.toml` + `uv.lock`, ADR-008); implemented `worker/src/clients/tts_client.py` (`OpenAICompatibleTTSClient`, `TTSResult`, `TTSClientError`, ADR-009 query-param + JSON body contract, >4096-char sentence-boundary chunking, `ffmpeg` WAV→MP3 transcoding & MP3 stitching, `mutagen` duration parsing) + `worker/tests/test_tts_client.py` (offline `respx` + mocked `ffmpeg` + live `ffmpeg` round-trip when installed).
+- **Step 2.2 (`f7d83ca`):** `worker/src/clients/llm_client.py` (structured JSON, Qwen3.5 `enable_thinking: false` + `<think>` stripping, 1-retry repair) and `worker/src/clients/tts_client.py` (ADR-009 query-param + WAV→MP3, >4096-char chunking + `ffmpeg` stitch, `mutagen` duration).
+- **Step 2.3 — Source Collector & Extractor (current branch `step.2.3`, awaiting PR):**
+  - Added `trafilatura>=2.0.0` (`worker/pyproject.toml` + `worker/uv.lock`, ADR-008).
+  - Implemented `worker/src/collector.py`: HackerNews API (AI keyword filter), official AI lab RSS (OpenAI, Anthropic, Google DeepMind, Hugging Face, Mistral), ArXiv `cs.AI`/`cs.CL` RSS, Simon Willison Atom, 36h window, max 60 items, tracking-param URL normalization & exact deduplication, `trafilatura` body extraction (10s timeout/URL, 3,000-char triage / 8,000-char deep-dive caps), and per-source failure isolation.
+  - Added `worker/tests/test_collector.py` (8 tests covering broken RSS/XML resilience, URL dedup, 36h window, max-item cap, HN AI filter, real `trafilatura` extraction, and timeout fallback).
 
 ## 3. Not Yet Implemented
 
-- `worker/src/collector.py` (HN, official AI lab RSS, ArXiv, Simon Willison, `trafilatura` extraction, URL dedup) — **Step 2.3**.
-- Prompt presets, multi-agent pipeline (`signal_filter.py`, `scriptwriter.py`, `deep_diver.py`), orchestrator, CLI, Mac daemon, and GitHub Actions scheduler/fallback (Phase 3).
+- Prompt presets (`worker/src/prompts/registry.py`), multi-agent pipeline (`signal_filter.py`, `scriptwriter.py`, `deep_diver.py`), orchestrator (`pipeline.py`), CLI, Mac daemon, and GitHub Actions scheduler/fallback (Phase 3).
 - Deno Edge Functions (`mint-live-token`, `send-topic-link`, `request-deep-dive`) (Phase 4).
 - Expo app screens, Supabase client, `expo-audio` playback controller, `audioSessionMachine.ts`, and Gemini Live transport (Phases 5–7).
 
@@ -41,9 +42,8 @@
 
 - `npm --prefix mobile install` reports peer warning (`jest-watch-typeahead@3.0.1` expects `jest@^30.0.0`, project pins `jest@^29.7.0`); non-blocking.
 - `deno` CLI is not yet installed on this Mac (needed starting in Phase 4).
-- Live Supabase tests skip on machines without Docker/Podman or `SUPABASE_*` env vars (verified live by co-dev in PR #8).
 
 ## 6. Exact Next Step
 
-- Push `step.2.2` and open PR `step.2.2` → `dev` (with **Implemented Features** section per ADR-010).
-- Branch `step.2.3` off `dev` to implement **Phase 2, Step 2.3** (`worker/src/collector.py`).
+- Push `step.2.3`, open and merge PR `step.2.3` → `dev`, then merge `dev` → `main` to close **Phase 2**.
+- Branch `step.3.1` off `dev` to implement **Phase 3, Step 3.1** (`worker/src/prompts/registry.py`, `signal_filter.py`, `scriptwriter.py`, `deep_diver.py`).

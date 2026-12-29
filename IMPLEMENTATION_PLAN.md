@@ -137,8 +137,8 @@ LIVE_ACTIVE
 * **\[x\] Step 2.2 — OpenAI-Compatible LLM & TTS Clients** (`PR #__`)
   * \[x\] 2.2.1 Implement `worker/src/clients/llm_client.py`: wraps OpenAI-compatible `/v1/chat/completions` (targeting local `vllm-mlx` or cloud endpoint), enforces structured JSON output (`response_format` JSON schema) with automatic 1-retry repair on malformed local JSON, handles thinking-mode models (e.g., Qwen3.5 `enable_thinking: false` / `<think>` stripping on strict-JSON stages), and captures latency + prompt/completion token counts.
   * \[x\] 2.2.2 Implement `worker/src/clients/tts_client.py`: wraps OpenAI-compatible `/v1/audio/speech` (`response_format="mp3"` or `wav`→`mp3` via `ffmpeg`/`pydub`), handles automatic sentence-boundary chunking if script exceeds `vllm-mlx`'s 4096-character default cap, and measures exact audio duration via `mutagen`.
-* **\[ \] Step 2.3 — Source Collector & Extractor** (`PR #__`)
-  * \[ \] 2.3.1 Implement `worker/src/collector.py`:
+* **\[x\] Step 2.3 — Source Collector & Extractor** (`PR #__`)
+  * \[x\] 2.3.1 Implement `worker/src/collector.py`:
     * Feeds: HackerNews API (AI keyword filter), official RSS (OpenAI, Anthropic, Google DeepMind, Hugging Face, Mistral), ArXiv `cs.AI`/`cs.CL` RSS, Simon Willison RSS.
     * Filter to last 36h, max 60 items, URL normalization (strip `utm_*`/tracking params) & exact deduplication.
     * Body extraction via `trafilatura` with strict 10s timeout per URL, 3,000-char cap for triage, 8,000-char cap for deep-dives, graceful per-source failure isolation.
