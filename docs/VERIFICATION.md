@@ -84,6 +84,12 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - **Live collector smoke (all 9 RSS feeds + HN):** passed (`raw=2524`, `source_errors={}`)
 - **Per-category quotas (`apply_category_quotas`):** `ruff check`/`format`/`mypy --strict` passed; `pytest -v` passed (**`51 passed, 2 skipped`**, **`96.99%` coverage**, `collector.py` `93%`); live smoke `SourceCollector(max_items=60)` returned `raw=2529 selected=22 errors={}` (`hn: 8`, `blog: 4`, `arxiv: 10` = `cs.AI: 5` + `cs.CL: 5`).
 
+### Step 3.1.1 — Versioned Prompt Preset Registry (`worker/src/prompts/registry.py`)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (24 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 23 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`54 passed, 2 skipped` live Supabase checks, **`97.10%` coverage** on `src/`, `prompts/registry.py` `100%`)
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]
