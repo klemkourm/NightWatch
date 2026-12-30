@@ -48,7 +48,8 @@ def test_default_rss_feeds_cover_all_required_v1_sources() -> None:
     names = {feed.name for feed in DEFAULT_RSS_FEEDS}
     assert names == {
         "OpenAI",
-        "Anthropic",
+        "Anthropic News",
+        "Anthropic Research",
         "Google DeepMind",
         "Hugging Face",
         "Mistral",
@@ -56,6 +57,10 @@ def test_default_rss_feeds_cover_all_required_v1_sources() -> None:
         "ArXiv cs.CL",
         "Simon Willison",
     }
+    by_name = {feed.name: feed for feed in DEFAULT_RSS_FEEDS}
+    assert "alan-turing-institute/ai-rss-feeds" in by_name["Anthropic News"].url
+    assert "alan-turing-institute/ai-rss-feeds" in by_name["Anthropic Research"].url
+    assert "alan-turing-institute/ai-rss-feeds" in by_name["Mistral"].url
 
 
 def test_normalize_url_strips_tracking_params_fragments_and_trailing_slashes() -> None:

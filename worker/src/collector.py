@@ -82,9 +82,23 @@ class FeedSource:
     category: FeedCategory
 
 
+# Official Anthropic & Mistral RSS URLs return 404; use community-maintained mirrors.
+_AI_RSS_MIRROR_BASE = (
+    "https://raw.githubusercontent.com/alan-turing-institute/ai-rss-feeds/refs/heads/main/feeds"
+)
+
 DEFAULT_RSS_FEEDS: tuple[FeedSource, ...] = (
     FeedSource(name="OpenAI", url="https://openai.com/news/rss.xml", category="lab_rss"),
-    FeedSource(name="Anthropic", url="https://www.anthropic.com/news/rss.xml", category="lab_rss"),
+    FeedSource(
+        name="Anthropic News",
+        url=f"{_AI_RSS_MIRROR_BASE}/anthropic-news.xml",
+        category="lab_rss",
+    ),
+    FeedSource(
+        name="Anthropic Research",
+        url=f"{_AI_RSS_MIRROR_BASE}/anthropic-research.xml",
+        category="lab_rss",
+    ),
     FeedSource(
         name="Google DeepMind",
         url="https://deepmind.google/blog/rss.xml",
@@ -95,7 +109,11 @@ DEFAULT_RSS_FEEDS: tuple[FeedSource, ...] = (
         url="https://huggingface.co/blog/feed.xml",
         category="lab_rss",
     ),
-    FeedSource(name="Mistral", url="https://mistral.ai/news/rss.xml", category="lab_rss"),
+    FeedSource(
+        name="Mistral",
+        url=f"{_AI_RSS_MIRROR_BASE}/mistral-news.xml",
+        category="lab_rss",
+    ),
     FeedSource(name="ArXiv cs.AI", url="https://rss.arxiv.org/rss/cs.AI", category="arxiv"),
     FeedSource(name="ArXiv cs.CL", url="https://rss.arxiv.org/rss/cs.CL", category="arxiv"),
     FeedSource(

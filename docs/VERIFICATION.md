@@ -80,6 +80,8 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - `uv run --offline --no-sync --directory worker pytest -v` → passed (`50 passed, 2 skipped` live Supabase checks, **`97.04%` coverage** on `src/`, `collector.py` `92%`, including real `trafilatura` extraction, broken RSS/XML isolation, URL dedup, 36h window, max-item cap, and 10s timeout fallback)
 - `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_ci` → passed
 - `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed (`100%` coverage)
+- **Live RSS feed fix (`alan-turing-institute/ai-rss-feeds` mirrors):** replaced 404 official URLs (`anthropic.com/news/rss.xml`, `mistral.ai/news/rss.xml`) with verified HTTP 200 mirrors (`Anthropic News` 75 items, `Anthropic Research` 71 items, `Mistral` 101 items).
+- **Live collector smoke (all 9 RSS feeds + HN):** passed (`raw=2524`, `source_errors={}`)
 
 ---
 
