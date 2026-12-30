@@ -17,8 +17,8 @@
 - **Step 2.2 (`f7d83ca`):** `worker/src/clients/llm_client.py` (structured JSON, Qwen3.5 `enable_thinking: false` + `<think>` stripping, 1-retry repair) and `worker/src/clients/tts_client.py` (ADR-009 query-param + WAV→MP3, >4096-char chunking + `ffmpeg` stitch, `mutagen` duration).
 - **Step 2.3 — Source Collector & Extractor (current branch `step.2.3`, awaiting PR):**
   - Added `trafilatura>=2.0.0` (`worker/pyproject.toml` + `worker/uv.lock`, ADR-008).
-  - Implemented `worker/src/collector.py`: HackerNews API (AI keyword filter), official AI lab RSS (OpenAI, Anthropic News & Research, Google DeepMind, Hugging Face, Mistral — Anthropic & Mistral via `alan-turing-institute/ai-rss-feeds` mirrors), ArXiv `cs.AI`/`cs.CL` RSS, Simon Willison Atom, 36h window, max 60 items, tracking-param URL normalization & exact deduplication, `trafilatura` body extraction (10s timeout/URL, 3,000-char triage / 8,000-char deep-dive caps), and per-source failure isolation.
-  - Added `worker/tests/test_collector.py` (8 tests covering broken RSS/XML resilience, URL dedup, 36h window, max-item cap, HN AI filter, real `trafilatura` extraction, and timeout fallback).
+  - Implemented `worker/src/collector.py`: HackerNews API (AI keyword filter), official AI lab RSS (OpenAI, Anthropic News & Research, Google DeepMind, Hugging Face, Mistral — Anthropic & Mistral via `alan-turing-institute/ai-rss-feeds` mirrors), ArXiv `cs.AI`/`cs.CL` RSS, Simon Willison Atom, 36h window, max 60 items, per-category quotas (`lab_rss: 20`, `hn: 20`, `blog: 10`, `arxiv: 10` round-robin + non-`arxiv` backfill), tracking-param URL normalization & exact deduplication, `trafilatura` body extraction (10s timeout/URL, 3,000-char triage / 8,000-char deep-dive caps), and per-source failure isolation.
+  - Added `worker/tests/test_collector.py` (9 tests covering broken RSS/XML resilience, URL dedup, 36h window, max-item cap, category quotas & ArXiv round-robin, HN AI filter, real `trafilatura` extraction, and timeout fallback).
 
 ## 3. Not Yet Implemented
 

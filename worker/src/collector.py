@@ -18,7 +18,8 @@ import asyncio
 import html
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Sequence
+from collections import defaultdict, deque
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -36,6 +37,16 @@ DEFAULT_FEED_TIMEOUT_SEC = 15.0
 TRIAGE_EXCERPT_MAX_CHARS = 3000
 DEEP_DIVE_FULL_TEXT_MAX_CHARS = 8000
 DEFAULT_HN_SCAN_LIMIT = 60
+
+DEFAULT_CATEGORY_QUOTAS: dict[FeedCategory, int] = {
+    "lab_rss": 20,
+    "hn": 20,
+    "blog": 10,
+    "arxiv": 10,
+}
+
+# Backfill priority when total selected items < max_items (arxiv remains strictly capped).
+_BACKFILL_PRIORITY: tuple[FeedCategory, ...] = ("lab_rss", "hn", "blog", "other")
 
 HN_API_BASE_URL = "https://hacker-news.firebaseio.com/v0"
 
@@ -319,6 +330,82 @@ def extract_body_from_html(html_content: str) -> str | None:
     return cleaned or None
 
 
+def _order_category_candidates(
+    category: FeedCategory,
+    items: list[tuple[str, FeedItemCandidate]],
+) -> list[tuple[str, FeedItemCandidate]]:
+    """Sort candidates newest-first; round-robin distinct feeds inside ``arxiv``."""
+    sorted_items = sorted(items, key=lambda pair: pair[1].published_at, reverse=True)
+    if category != "arxiv":
+        return sorted_items
+
+    by_source: dict[str, deque[tuple[str, FeedItemCandidate]]] = defaultdict(deque)
+    for pair in sorted_items:
+        by_source[pair[1].source_name].append(pair)
+
+    source_names = sorted(by_source)
+    interleaved: list[tuple[str, FeedItemCandidate]] = []
+    while any(by_source[name] for name in source_names):
+        for name in source_names:
+            if by_source[name]:
+                interleaved.append(by_source[name].popleft())
+    return interleaved
+
+
+def apply_category_quotas(
+    deduped: Sequence[tuple[str, FeedItemCandidate]],
+    *,
+    max_items: int = DEFAULT_MAX_ITEMS,
+    category_quotas: Mapping[FeedCategory, int] = DEFAULT_CATEGORY_QUOTAS,
+) -> list[tuple[str, FeedItemCandidate]]:
+    """Select up to ``max_items`` candidates using per-category quotas and backfill.
+
+    Prevents high-volume feeds (notably ArXiv daily batches) from crowding out
+    official AI lab announcements, HackerNews stories, and blogs. Non-``arxiv``
+    categories can backfill unused quota slots newest-first; ``arxiv`` stays
+    strictly bounded by its configured quota.
+    """
+    grouped: dict[FeedCategory, list[tuple[str, FeedItemCandidate]]] = defaultdict(list)
+    for pair in deduped:
+        grouped[pair[1].feed_category].append(pair)
+
+    ordered_by_cat: dict[FeedCategory, list[tuple[str, FeedItemCandidate]]] = {
+        cat: _order_category_candidates(cat, items) for cat, items in grouped.items()
+    }
+
+    selected: list[tuple[str, FeedItemCandidate]] = []
+    leftovers: dict[FeedCategory, list[tuple[str, FeedItemCandidate]]] = {}
+
+    for cat in ("lab_rss", "hn", "blog", "other", "arxiv"):
+        items = ordered_by_cat.get(cat, [])
+        if not items:
+            continue
+        quota = category_quotas.get(cat, max_items)
+        if quota < 0:
+            raise ValueError(f"Quota for category {cat!r} must be >= 0, got {quota}")
+        take = min(quota, max_items - len(selected))
+        if take > 0:
+            selected.extend(items[:take])
+        if len(items) > take:
+            leftovers[cat] = items[take:]
+        if len(selected) >= max_items:
+            break
+
+    # Backfill remaining capacity from non-arxiv categories in priority order
+    if len(selected) < max_items:
+        for cat in _BACKFILL_PRIORITY:
+            extra = leftovers.get(cat, [])
+            if not extra:
+                continue
+            remaining = max_items - len(selected)
+            selected.extend(extra[:remaining])
+            if len(selected) >= max_items:
+                break
+
+    selected.sort(key=lambda pair: pair[1].published_at, reverse=True)
+    return selected[:max_items]
+
+
 class SourceCollector:
     """Async multi-source collector with deduplication and body extraction."""
 
@@ -331,6 +418,7 @@ class SourceCollector:
         hn_scan_limit: int = DEFAULT_HN_SCAN_LIMIT,
         lookback_hours: int = DEFAULT_LOOKBACK_HOURS,
         max_items: int = DEFAULT_MAX_ITEMS,
+        category_quotas: Mapping[FeedCategory, int] = DEFAULT_CATEGORY_QUOTAS,
         feed_timeout_sec: float = DEFAULT_FEED_TIMEOUT_SEC,
         article_timeout_sec: float = DEFAULT_ARTICLE_TIMEOUT_SEC,
         max_concurrency: int = 8,
@@ -344,6 +432,9 @@ class SourceCollector:
             raise ValueError("article_timeout_sec must be > 0")
         if max_concurrency <= 0:
             raise ValueError("max_concurrency must be > 0")
+        for cat, quota in category_quotas.items():
+            if quota < 0:
+                raise ValueError(f"Quota for category {cat!r} must be >= 0, got {quota}")
 
         self._rss_feeds = tuple(rss_feeds)
         self._include_hackernews = include_hackernews
@@ -351,6 +442,7 @@ class SourceCollector:
         self._hn_scan_limit = hn_scan_limit
         self._lookback_hours = lookback_hours
         self._max_items = max_items
+        self._category_quotas: dict[FeedCategory, int] = dict(category_quotas)
         self._feed_timeout_sec = feed_timeout_sec
         self._article_timeout_sec = article_timeout_sec
         self._max_concurrency = max_concurrency
@@ -491,14 +583,18 @@ class SourceCollector:
         recent_valid.sort(key=lambda pair: pair[1].published_at, reverse=True)
 
         seen_urls: set[str] = set()
-        deduped: list[tuple[str, FeedItemCandidate]] = []
+        deduped_all: list[tuple[str, FeedItemCandidate]] = []
         for norm_url, candidate in recent_valid:
             if norm_url in seen_urls:
                 continue
             seen_urls.add(norm_url)
-            deduped.append((norm_url, candidate))
-            if len(deduped) >= self._max_items:
-                break
+            deduped_all.append((norm_url, candidate))
+
+        deduped = apply_category_quotas(
+            deduped_all,
+            max_items=self._max_items,
+            category_quotas=self._category_quotas,
+        )
 
         result.deduplicated_candidates = len(deduped)
 

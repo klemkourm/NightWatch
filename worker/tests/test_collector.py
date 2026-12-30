@@ -9,11 +9,14 @@ import pytest
 import respx
 from src.collector import (
     DEEP_DIVE_FULL_TEXT_MAX_CHARS,
+    DEFAULT_CATEGORY_QUOTAS,
     DEFAULT_RSS_FEEDS,
     HN_API_BASE_URL,
     TRIAGE_EXCERPT_MAX_CHARS,
+    FeedItemCandidate,
     FeedSource,
     SourceCollector,
+    apply_category_quotas,
     extract_body_from_html,
     is_ai_relevant,
     normalize_url,
@@ -318,3 +321,92 @@ def test_collector_init_validation() -> None:
         SourceCollector(article_timeout_sec=0)
     with pytest.raises(ValueError, match="max_concurrency"):
         SourceCollector(max_concurrency=0)
+    with pytest.raises(ValueError, match="Quota for category"):
+        SourceCollector(category_quotas={"arxiv": -1})
+
+
+def test_apply_category_quotas_prevents_arxiv_starvation_and_round_robins() -> None:
+    candidates: list[tuple[str, FeedItemCandidate]] = []
+
+    # 30 cs.AI + 30 cs.CL papers all newer than lab/hn/blog items
+    for idx in range(30):
+        for src in ("ArXiv cs.AI", "ArXiv cs.CL"):
+            slug = "ai" if src.endswith("cs.AI") else "cl"
+            url = f"https://arxiv.org/abs/{slug}-{idx}"
+            candidates.append(
+                (
+                    url,
+                    FeedItemCandidate(
+                        source_name=src,
+                        source_url=url,
+                        title=f"{src} paper {idx}",
+                        published_at=NOW - timedelta(minutes=idx),
+                        summary="abstract",
+                        feed_category="arxiv",
+                    ),
+                )
+            )
+
+    # Older high-signal items from lab_rss, hn, and blog
+    for idx in range(2):
+        url = f"https://openai.com/news/p{idx}"
+        candidates.append(
+            (
+                url,
+                FeedItemCandidate(
+                    source_name="OpenAI",
+                    source_url=url,
+                    title=f"Lab post {idx}",
+                    published_at=NOW - timedelta(hours=10 + idx),
+                    summary="lab",
+                    feed_category="lab_rss",
+                ),
+            )
+        )
+    for idx in range(25):
+        url = f"https://hn.example.org/{idx}"
+        candidates.append(
+            (
+                url,
+                FeedItemCandidate(
+                    source_name="HackerNews",
+                    source_url=url,
+                    title=f"HN post {idx}",
+                    published_at=NOW - timedelta(hours=12, minutes=idx),
+                    summary="hn",
+                    feed_category="hn",
+                ),
+            )
+        )
+    for idx in range(2):
+        url = f"https://simonwillison.net/p{idx}"
+        candidates.append(
+            (
+                url,
+                FeedItemCandidate(
+                    source_name="Simon Willison",
+                    source_url=url,
+                    title=f"Blog post {idx}",
+                    published_at=NOW - timedelta(hours=15 + idx),
+                    summary="blog",
+                    feed_category="blog",
+                ),
+            )
+        )
+
+    selected = apply_category_quotas(
+        candidates,
+        max_items=40,
+        category_quotas=DEFAULT_CATEGORY_QUOTAS,
+    )
+    assert len(selected) == 39  # 2 lab + 2 blog + 10 arxiv + 25 hn (backfilled, arxiv capped at 10)
+
+    counts: dict[str, int] = {}
+    arxiv_sources: dict[str, int] = {}
+    for _, cand in selected:
+        counts[cand.feed_category] = counts.get(cand.feed_category, 0) + 1
+        if cand.feed_category == "arxiv":
+            arxiv_sources[cand.source_name] = arxiv_sources.get(cand.source_name, 0) + 1
+
+    assert counts == {"lab_rss": 2, "blog": 2, "hn": 25, "arxiv": 10}
+    assert arxiv_sources == {"ArXiv cs.AI": 5, "ArXiv cs.CL": 5}
