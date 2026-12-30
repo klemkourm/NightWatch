@@ -6,9 +6,15 @@
 
 ---
 
-## 1. Current Implemented Flows (Phase 0 – Phase 3 Step 3.1.2)
+## 1. Current Implemented Flows (Phase 0 – Phase 3 Step 3.1.3)
 
-Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, all Phase 2 Python worker building blocks, versioned prompt presets, and Agent 1 (Signal Filter) are implemented through Step 3.1.2.
+Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, all Phase 2 Python worker building blocks, versioned prompt presets, Agent 1 (Signal Filter), and Agent 2 (Scriptwriter) are implemented through Step 3.1.3.
+
+### Flow C-09 — Agent 2 Multilingual Oral Scriptwriter (`run_scriptwriter`)
+- **Entry point:** Pipeline scripting stage (Step 3.2) calls `run_scriptwriter(topic, language=..., total_topics=..., llm_client=..., prompt_preset=...)` (`worker/src/agents/scriptwriter.py`)
+- **Chain:** `build_scriptwriter_user_prompt()` (intro on topic 1, transition referencing previous title on topics 2–N, omits `source_url`) → `OpenAICompatibleLLMClient.generate_structured(..., response_model=OralScriptOutput)` using `prompt_preset.get_scriptwriter_prompt(language)` (includes FR Chatterbox pronunciation guidance) → `OralScriptOutput` validator rejects markdown/bullets/URLs (triggering 1 auto-repair retry) → verifies returned `language` matches requested `language` → returns `LLMResult[OralScriptOutput]`.
+- **State mutated:** None (stateless agent call).
+- **Failure behavior:** Invalid `total_topics` raises `ValueError`; language mismatch raises `ScriptwriterError`; unrepairable markdown/URL output raises `LLMClientError`.
 
 ### Flow C-08 — Agent 1 Signal Filter (`run_signal_filter`)
 - **Entry point:** Pipeline filtering stage (Step 3.2) calls `run_signal_filter(articles, llm_client=..., prompt_preset=...)` (`worker/src/agents/signal_filter.py`)
