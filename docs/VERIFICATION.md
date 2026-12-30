@@ -102,6 +102,12 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 28 source files)
 - `uv run --offline --no-sync --directory worker pytest -v` → passed (`60 passed, 2 skipped` live Supabase checks, **`97.26%` coverage** on `src/`, `scriptwriter.py` `100%`)
 
+### Step 3.1.4 — Agent 3 Multilingual Technical Deep Diver (`worker/src/agents/deep_diver.py`)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (31 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 30 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`63 passed, 2 skipped` live Supabase checks, **`97.36%` coverage** on `src/`, `deep_diver.py` `100%`)
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]

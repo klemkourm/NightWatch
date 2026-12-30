@@ -6,9 +6,15 @@
 
 ---
 
-## 1. Current Implemented Flows (Phase 0 – Phase 3 Step 3.1.3)
+## 1. Current Implemented Flows (Phase 0 – Phase 3 Step 3.1 Complete)
 
-Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, all Phase 2 Python worker building blocks, versioned prompt presets, Agent 1 (Signal Filter), and Agent 2 (Scriptwriter) are implemented through Step 3.1.3.
+Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, all Phase 2 Python worker building blocks, versioned prompt presets, and all three pipeline agents (Signal Filter, Scriptwriter, Deep Diver) are implemented through Step 3.1.
+
+### Flow C-10 — Agent 3 Multilingual Technical Deep Diver (`run_deep_diver`)
+- **Entry point:** Pipeline deep-dive stage (Step 3.2) or on-demand trigger calls `run_deep_diver(topic, language=..., script_text=..., llm_client=..., prompt_preset=...)` (`worker/src/agents/deep_diver.py`)
+- **Chain:** `build_deep_diver_user_prompt()` (prefers 8k `full_text` over `raw_excerpt`, includes `script_text` as do-not-repeat context, omits `source_url`) → `OpenAICompatibleLLMClient.generate_structured(..., response_model=DeepDiveOutput)` using `prompt_preset.get_deep_diver_prompt(language)` → `DeepDiveOutput` rejects markdown/bullets/URLs (1 auto-repair retry) → verifies language match and non-repetition of `script_text`'s opening sentence (`>= 20` chars) → returns `LLMResult[DeepDiveOutput]`.
+- **State mutated:** None (stateless agent call).
+- **Failure behavior:** Blank `script_text` raises `ValueError`; language mismatch or verbatim opening-sentence repetition raises `DeepDiverError`.
 
 ### Flow C-09 — Agent 2 Multilingual Oral Scriptwriter (`run_scriptwriter`)
 - **Entry point:** Pipeline scripting stage (Step 3.2) calls `run_scriptwriter(topic, language=..., total_topics=..., llm_client=..., prompt_preset=...)` (`worker/src/agents/scriptwriter.py`)
