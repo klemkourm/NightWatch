@@ -54,3 +54,13 @@
 - **Decision:** Every Pull Request summary must include a clear bulleted listing of the features implemented in that PR.
 - **Why:** Improves reviewer clarity, release traceability, and handoff visibility between the two developers across step-by-step PRs.
 - **Permanent Constraint:** Never open or merge a PR without a dedicated implemented-features section in its summary body.
+
+### ADR-011 — Multi-Dev Local Reproducibility & Live Runtime Verification
+- **Decision:** The first PR introducing any new subsystem or runtime (Supabase, Python worker, Deno Edge Functions, Expo mobile) must commit all required bootstrap/config files (e.g., `supabase/config.jsonc`, `.env.example`, lockfiles), document local setup for cross-platform developers, and verify against the real runtime rather than relying solely on skipped or mocked checks.
+- **Why:** In Step 1.1 (`PR #5`), omitting `supabase/config.jsonc` (`supabase init`) and skipping the live Supabase check left the other developer unable to run `supabase start` / `supabase db reset` immediately on pull and left SQL migrations unexecuted against Postgres before merge.
+- **Permanent Constraint:** Never merge a PR that introduces a new subsystem without committing its local initialization config and running its real local/runtime verification gate (or explicitly flagging any blocker to the reviewer before PR creation).
+
+### ADR-012 — Sub-Step Commit Granularity on Step Branches
+- **Decision:** On every `step.<phase>.<step>` branch, the largest committable unit is a single **sub-step** (e.g., `step 2.1.1`, `step 2.1.2`, `step 2.1.3`), or the step itself only when no sub-steps exist.
+- **Why:** Neither `CONTEXT.md` nor `IMPLEMENTATION_PLAN.md` previously specified commit granularity (only branch/PR scope), which caused Steps 0.1 and 1.1 to be squashed into one commit per step instead of reviewable per-sub-step commits like Step 0.3 and Step 1.2.
+- **Permanent Constraint:** Make at least one focused commit per sub-step on `step.<phase>.<step>` branches (all sub-steps of a step still land together in one PR targeting `dev`).

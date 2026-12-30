@@ -48,7 +48,41 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 
 ### Step 1.2.2 — 2-Dev Auth Account Setup Docs (`supabase/README.md`)
 - Documented local/hosted migrations & seed, Studio UI + Admin API account creation, disabling public signups, `public.user_profiles` bootstrap SQL, Block B verification commands, and security invariants.
-- `supabase status` → CLI `3.8.0` installed; Docker/Podman not installed and no remote project linked yet (live Block B remains ready to execute once connected).
+- **Live Block B verified on Mac (Supabase CLI `3.8.0`, Docker `28.5.1`, Postgres `17.12`):** `supabase start && supabase db reset` applied `001_initial_schema.sql`, `002_rpc_and_rls.sql`, and `seed.sql` cleanly; `test_live_supabase_claim_pipeline_job_concurrency` passed (`16/16` passed); `GET /rest/v1/briefs` returned `401` (unauthenticated & `anon`), `POST /rest/v1/rpc/claim_pipeline_job` returned `401` (`anon`), all 3 seeded presets present, `brief-audio` bucket private (`50 MiB`, MP3).
+
+### Step 2.1 — Worker Config, Storage Abstraction & Pydantic v2 Schemas
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (14 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 13 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` (offline CI) → passed (`28 passed, 2 skipped`, `99.69%` coverage on `src/`)
+- `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY=<local_demo_key> uv run --offline --no-sync --directory worker pytest -v` (live local Supabase) → passed (`30 passed, 0 skipped`, `99.69%` coverage on `src/`, including live `brief-audio` MP3 upload → signed URL download → delete)
+- `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_ci` → passed
+- `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed (`100%` coverage)
+
+### Step 2.2.1 — OpenAI-Compatible Structured LLM Client (`worker/src/clients/llm_client.py`)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (17 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 16 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`34 passed, 2 skipped` live Supabase checks, **`99.78%` coverage** on `src/`, `llm_client.py` `100%`)
+
+### Step 2.2.2 — OpenAI-Compatible TTS Client (`worker/src/clients/tts_client.py`)
+- Added `mutagen>=1.47.0` (`worker/pyproject.toml` + `worker/uv.lock`, ADR-008).
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (19 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 18 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`42 passed, 2 skipped` live Supabase checks, **`99.10%` coverage** on `src/`, `tts_client.py` `98%`, including real `ffmpeg 9.1` WAV→MP3 + stitch + `mutagen` round-trip)
+
+### Step 2.3.1 — Multi-Source Collector & Extractor (`worker/src/collector.py`)
+- Added `trafilatura>=2.0.0` (`worker/pyproject.toml` + `worker/uv.lock`, ADR-008).
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (21 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 20 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`50 passed, 2 skipped` live Supabase checks, **`97.04%` coverage** on `src/`, `collector.py` `92%`, including real `trafilatura` extraction, broken RSS/XML isolation, URL dedup, 36h window, max-item cap, and 10s timeout fallback)
+- `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_ci` → passed
+- `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed (`100%` coverage)
+- **Live RSS feed fix (`alan-turing-institute/ai-rss-feeds` mirrors):** replaced 404 official URLs (`anthropic.com/news/rss.xml`, `mistral.ai/news/rss.xml`) with verified HTTP 200 mirrors (`Anthropic News` 75 items, `Anthropic Research` 71 items, `Mistral` 101 items).
+- **Live collector smoke (all 9 RSS feeds + HN):** passed (`raw=2524`, `source_errors={}`)
+- **Per-category quotas (`apply_category_quotas`):** `ruff check`/`format`/`mypy --strict` passed; `pytest -v` passed (**`51 passed, 2 skipped`**, **`96.99%` coverage**, `collector.py` `93%`); live smoke `SourceCollector(max_items=60)` returned `raw=2529 selected=22 errors={}` (`hn: 8`, `blog: 4`, `arxiv: 10` = `cs.AI: 5` + `cs.CL: 5`).
 
 ---
 

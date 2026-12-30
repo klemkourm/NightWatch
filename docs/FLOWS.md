@@ -6,9 +6,33 @@
 
 ---
 
-## 1. Current Implemented Flows (Phase 0 – Phase 1 Step 1.1)
+## 1. Current Implemented Flows (Phase 0 – Phase 2 Complete)
 
-Repository CI, local Mac inference smoke tooling, and the Supabase database schema / atomic job-claiming RPC / RLS & Storage boundary are implemented through Step 1.1.
+Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, and all Phase 2 Python worker building blocks (config, schemas, storage abstraction, OpenAI-compatible LLM & TTS clients, and multi-source collector/extractor) are implemented through Step 2.3.
+
+### Flow C-07 — Multi-Source News Collector & Extractor (`SourceCollector`)
+- **Entry point:** Pipeline collecting stage (Phase 3) calls `SourceCollector().collect()` (`worker/src/collector.py`)
+- **Chain:** Concurrently fetches 9 RSS/Atom feeds (`DEFAULT_RSS_FEEDS`: OpenAI, Anthropic News, Anthropic Research, Google DeepMind, Hugging Face, Mistral, ArXiv `cs.AI`/`cs.CL`, Simon Willison; Anthropic & Mistral via `alan-turing-institute/ai-rss-feeds` mirrors) via `parse_feed_xml()` + HackerNews top stories via `_fetch_hackernews()` filtered by `is_ai_relevant()` → filters to 36h lookback window → `normalize_url()` strips `utm_*`/tracking params & fragments → deduplicates exact URLs → `apply_category_quotas()` enforces per-category quotas (`lab_rss: 20`, `hn: 20`, `blog: 10`, `arxiv: 10` with round-robin `cs.AI`/`cs.CL` and non-`arxiv` backfill up to 60 items) → concurrently fetches article HTML (10s timeout/URL) → `extract_body_from_html()` (`trafilatura.extract`) → builds `RawArticle` list (`raw_excerpt` ≤3,000 chars, `full_text` ≤8,000 chars) inside `CollectionResult`.
+- **State mutated:** None (read-only HTTP ingestion returning in-memory `CollectionResult`).
+- **Failure behavior:** Failing RSS feeds, malformed XML, or HN API errors are isolated into `CollectionResult.source_errors` without aborting other sources; per-URL HTML fetch timeouts or extraction failures increment `extraction_failures` and fall back cleanly to the feed summary (`full_text=None`).
+
+### Flow C-06 — OpenAI-Compatible TTS Client (`OpenAICompatibleTTSClient`)
+- **Entry point:** Pipeline TTS stage (Phase 3) calls `OpenAICompatibleTTSClient.from_tts_config(settings, tts_cfg).synthesize(text)` (`worker/src/clients/tts_client.py`)
+- **Chain:** `chunk_text_for_tts()` splits text >4096 chars on sentence boundaries → for each chunk `POST {base_url}/audio/speech` (`response_format="mp3"`, query params + JSON body on `vllm_mlx` per ADR-009; JSON body only on cloud) → if `RIFF/WAVE`, `transcode_wav_to_mp3()` via `ffmpeg` → `is_mp3_bytes()` header check → `stitch_mp3_chunks()` via `ffmpeg` concat/re-encode → `measure_mp3_duration_sec()` via `mutagen.mp3.MP3` → returns `TTSResult`.
+- **State mutated:** Uses a temporary directory inside `stitch_mp3_chunks()` (auto-cleaned); no persistent state mutated.
+- **Failure behavior:** Invalid config/empty text/bad speed raise `ValueError`; HTTP non-200, empty/corrupt audio, missing/failing `ffmpeg`, or `mutagen` parse failures raise `TTSClientError`.
+
+### Flow C-05 — OpenAI-Compatible Structured LLM Client (`OpenAICompatibleLLMClient`)
+- **Entry point:** Pipeline agents (Phase 3) call `OpenAICompatibleLLMClient.from_preset(settings, preset).generate_structured(...)` (`worker/src/clients/llm_client.py`)
+- **Chain:** `WorkerSettings.resolve_llm_endpoint(preset)` (`worker/src/config.py`) returns `(base_url, api_key)` → builds `response_format` (`json_schema`, `strict: True`) and conditionally adds `chat_template_kwargs: {"enable_thinking": False}` for local `vllm_mlx` thinking models → `POST {base_url}/chat/completions` → extracts `choices[0].message.content` + accumulates `usage` (`TokenUsage`) → `strip_thinking_blocks()` → `extract_json_text()` → `response_model.model_validate_json()` → returns `LLMResult[T]` (`data`, `latency_ms`, `token_usage`, `attempts`, `raw_content`).
+- **State mutated:** None (stateless HTTP client).
+- **Failure behavior:** Malformed JSON or Pydantic `ValidationError` triggers 1 automatic repair retry appending the assistant output and validation error prompt; exhausted retries, non-200 HTTP responses, or malformed envelopes raise `LLMClientError`.
+
+### Flow C-04 — Worker Audio Storage Upload & Signed Playback URL (`AudioStorage`)
+- **Entry point:** Worker TTS stage (Phase 3) or storage tests call `SupabaseAudioStorage.upload_mp3(object_path, audio_bytes)` and `get_playback_url(object_path, expires_in_sec)` (`worker/src/storage.py`)
+- **Chain:** `WorkerSettings` (`worker/src/config.py`) provides `supabase_url`, `supabase_service_role_key`, `supabase_audio_bucket` (`brief-audio`), and `signed_url_ttl_sec` → `normalize_object_path()` validates object key → `POST /storage/v1/object/{bucket}/{path}` (`Content-Type: audio/mpeg`, `x-upsert: true`, `service_role` Bearer JWT) → `POST /storage/v1/object/sign/{bucket}/{path}` (`{"expiresIn": ttl}`) → returns absolute signed playback URL.
+- **State mutated:** Writes `.mp3` blob into Supabase Storage bucket `brief-audio` and registers object metadata in `storage.objects`.
+- **Failure behavior:** Empty `audio_bytes`, invalid/traversal `object_path`, or non-positive TTL raise `ValueError` before any network call; non-2xx HTTP responses or malformed sign payloads raise `StorageError` with HTTP status and body details.
 
 ### Flow C-03 — Atomic Job Claiming & RLS Boundary (`claim_pipeline_job`)
 - **Entry point:** Worker daemon or cloud fallback calls `POST /rest/v1/rpc/claim_pipeline_job` with `service_role` key (`p_node_id`, `p_node_capabilities`); mobile/web clients access tables via Supabase Auth JWT (`authenticated` role)
