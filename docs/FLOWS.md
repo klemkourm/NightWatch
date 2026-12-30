@@ -6,9 +6,15 @@
 
 ---
 
-## 1. Current Implemented Flows (Phase 0 – Phase 2 Complete)
+## 1. Current Implemented Flows (Phase 0 – Phase 3 Step 3.1.2)
 
-Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, and all Phase 2 Python worker building blocks (config, schemas, storage abstraction, OpenAI-compatible LLM & TTS clients, and multi-source collector/extractor) are implemented through Step 2.3.
+Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, all Phase 2 Python worker building blocks, versioned prompt presets, and Agent 1 (Signal Filter) are implemented through Step 3.1.2.
+
+### Flow C-08 — Agent 1 Signal Filter (`run_signal_filter`)
+- **Entry point:** Pipeline filtering stage (Step 3.2) calls `run_signal_filter(articles, llm_client=..., prompt_preset=...)` (`worker/src/agents/signal_filter.py`)
+- **Chain:** `format_articles_for_triage()` serializes compact candidate JSON (omitting `full_text` to keep triage prompts lean) → `build_signal_filter_user_prompt()` → `OpenAICompatibleLLMClient.generate_structured(..., response_model=SignalSelectionOutput)` using `prompt_preset.signal_filter_system` → verifies topic count `<= max_topics` and every `source_url` exists in the input candidates → returns `LLMResult[SignalSelectionOutput]`.
+- **State mutated:** None (stateless agent call returning ranked topics + token/latency telemetry).
+- **Failure behavior:** Empty `articles` or `max_topics` outside `1..6` raise `ValueError`; ungrounded/hallucinated URLs or topic count overflow raise `SignalFilterError`.
 
 ### Flow C-07 — Multi-Source News Collector & Extractor (`SourceCollector`)
 - **Entry point:** Pipeline collecting stage (Phase 3) calls `SourceCollector().collect()` (`worker/src/collector.py`)

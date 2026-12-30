@@ -152,7 +152,7 @@ LIVE_ACTIVE
 
 * **\[~\] Step 3.1 — Versioned Prompt Presets & Agents** (`PR #__`)
   * \[x\] 3.1.1 Create `worker/src/prompts/registry.py` storing versioned prompt presets (`v1_concise_tech`, `v1_analytical_tech`) referenced by `prompt_preset_id` from DB (no raw prompt editing on mobile).
-  * \[ \] 3.1.2 Implement `worker/src/agents/signal_filter.py` (Agent 1 — Language-Agnostic): clusters duplicates, strips clickbait/marketing, assigns `sub_theme` and `impact_score` (1–10), outputs Top 5–6 topics.
+  * \[x\] 3.1.2 Implement `worker/src/agents/signal_filter.py` (Agent 1 — Language-Agnostic): clusters duplicates, strips clickbait/marketing, assigns `sub_theme` and `impact_score` (1–10), outputs Top 5–6 topics.
   * \[ \] 3.1.3 Implement `worker/src/agents/scriptwriter.py` (Agent 2 — Multilingual `en`/`fr`): writes oral-ready scripts (120–160 words/topic, zero markdown/URLs, short sentences, intro on topic 1, natural transitions on 2–N; FR prompt explicitly guides pronunciation/handling of English AI terms).
   * \[ \] 3.1.4 Implement `worker/src/agents/deep_diver.py` (Agent 3 — Multilingual `en`/`fr`): writes 280–350 word technical breakdown expanding beyond `script_text` without repetition (architecture, metrics, caveats, practical impact).
 * **\[ \] Step 3.2 — Pipeline Orchestrator & Provenance Recording** (`PR #__`)

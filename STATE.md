@@ -4,7 +4,7 @@
 
 ## 1. Status Overview
 
-- **Active Phase:** Phase 3 — Python Worker: Multi-Agent Pipeline, Multilingual TTS & Daemon/Fallback (Step 3.1 in progress, substep 3.1.1 done)
+- **Active Phase:** Phase 3 — Python Worker: Multi-Agent Pipeline, Multilingual TTS & Daemon/Fallback (Step 3.1 in progress, substeps 3.1.1–3.1.2 done)
 - **Active Branch:** `step.3.1` (branched from `dev` at `6aad921`)
 - **Last Completed Merge on `dev`:** PR #10 (`step.2.3`) — Phase 2 complete (multi-source collector, verified RSS mirrors, category quotas)
 - **Last Completed Merge on `main`:** Phase 1 complete
@@ -15,13 +15,14 @@
 - **Phase 1 (Steps 1.1–1.2, `PR #5`–`PR #6`):** `001_initial_schema.sql`, `002_rpc_and_rls.sql` (`claim_pipeline_job` RPC, strict RLS, private `brief-audio` bucket), `seed.sql` (3 R&D presets), `supabase/config.jsonc`, `supabase/README.md`, and live Block B verified on local Supabase Postgres 17.12.
 - **Phase 2 (Steps 2.1–2.3, `PR #8`–`PR #10`):** `config.py`, `.env.example`, `storage.py` (`AudioStorage` + `SupabaseAudioStorage`, live-verified), `schemas.py`, `clients/llm_client.py`, `clients/tts_client.py` (`mutagen`, `ffmpeg` WAV→MP3 & stitch), `collector.py` (`trafilatura`, 9 RSS/Atom feeds incl. `alan-turing-institute/ai-rss-feeds` mirrors for Anthropic/Mistral, HN AI filter, per-category quotas + ArXiv round-robin).
 - **Step 3.1.1 — Versioned Prompt Presets (current branch `step.3.1`):**
-  - Created `worker/src/prompts/__init__.py` and `worker/src/prompts/registry.py` (`PromptPreset`, `PROMPT_PRESET_REGISTRY`, `DEFAULT_PROMPT_PRESET_ID`, `resolve_prompt_preset`, `list_prompt_presets`) storing `v1_concise_tech` and `v1_analytical_tech` (ADR-006).
-  - Covers Agent 1 (language-agnostic signal filter), Agent 2 (`en`/`fr` oral scriptwriter with FR Chatterbox pronunciation guidance), and Agent 3 (`en`/`fr` non-repetitive technical deep diver).
-  - Added `worker/tests/test_prompt_registry.py` verifying config alignment, immutability, distinctness, unknown-ID error, and multilingual oral/deep-dive prompt invariants.
+  - `worker/src/prompts/registry.py` (`v1_concise_tech`, `v1_analytical_tech`, ADR-006) + `worker/tests/test_prompt_registry.py`.
+- **Step 3.1.2 — Agent 1 Signal Filter (current branch `step.3.1`):**
+  - `worker/src/agents/__init__.py` and `worker/src/agents/signal_filter.py` (`run_signal_filter`, `build_signal_filter_user_prompt`, `format_articles_for_triage`, `SignalFilterError`): language-agnostic triage omitting `full_text` to save context tokens, enforcing `max_topics` (1–6), and verifying every selected `source_url` exists in the input candidates.
+  - `worker/tests/test_signal_filter.py` (`respx` HTTP mocks testing happy path, analytical preset, arg validation, hallucinated URL rejection, and `max_topics` cap).
 
 ## 3. Not Yet Implemented
 
-- Multi-agent implementations: `worker/src/agents/signal_filter.py` (**Step 3.1.2**), `scriptwriter.py` (**Step 3.1.3**), `deep_diver.py` (**Step 3.1.4**).
+- `worker/src/agents/scriptwriter.py` (**Step 3.1.3**) and `worker/src/agents/deep_diver.py` (**Step 3.1.4**).
 - Orchestrator (`worker/src/pipeline.py`), CLI (`cli.py`), Mac daemon (`daemon.py` + `launchd` plist), and `.github/workflows/daily_scheduler_and_fallback.yml` (Steps 3.2–3.3).
 - Deno Edge Functions (`mint-live-token`, `send-topic-link`, `request-deep-dive`) (Phase 4).
 - Expo app screens, Supabase client, `expo-audio` playback controller, `audioSessionMachine.ts`, and Gemini Live transport (Phases 5–7).
@@ -46,4 +47,4 @@
 
 ## 6. Exact Next Step
 
-- Implement **Step 3.1.2**: `worker/src/agents/signal_filter.py` (Agent 1 — language-agnostic clustering, deduplication, `sub_theme` & `impact_score` 1–10, Top 5–6 topics) + unit tests.
+- Implement **Step 3.1.3**: `worker/src/agents/scriptwriter.py` (Agent 2 — multilingual `en`/`fr` oral brief scripts, 120–160 words/topic, intro on topic 1, transitions on 2–N) + unit tests.

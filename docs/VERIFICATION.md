@@ -90,6 +90,12 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 23 source files)
 - `uv run --offline --no-sync --directory worker pytest -v` → passed (`54 passed, 2 skipped` live Supabase checks, **`97.10%` coverage** on `src/`, `prompts/registry.py` `100%`)
 
+### Step 3.1.2 — Agent 1 Signal Filter (`worker/src/agents/signal_filter.py`)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (27 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 26 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`57 passed, 2 skipped` live Supabase checks, **`97.19%` coverage** on `src/`, `signal_filter.py` `100%`)
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]
