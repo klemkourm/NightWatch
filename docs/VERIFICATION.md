@@ -72,6 +72,18 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 18 source files)
 - `uv run --offline --no-sync --directory worker pytest -v` → passed (`42 passed, 2 skipped` live Supabase checks, **`99.10%` coverage** on `src/`, `tts_client.py` `98%`, including real `ffmpeg 9.1` WAV→MP3 + stitch + `mutagen` round-trip)
 
+### Step 2.3.1 — Multi-Source Collector & Extractor (`worker/src/collector.py`)
+- Added `trafilatura>=2.0.0` (`worker/pyproject.toml` + `worker/uv.lock`, ADR-008).
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (21 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 20 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`50 passed, 2 skipped` live Supabase checks, **`97.04%` coverage** on `src/`, `collector.py` `92%`, including real `trafilatura` extraction, broken RSS/XML isolation, URL dedup, 36h window, max-item cap, and 10s timeout fallback)
+- `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_ci` → passed
+- `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed (`100%` coverage)
+- **Live RSS feed fix (`alan-turing-institute/ai-rss-feeds` mirrors):** replaced 404 official URLs (`anthropic.com/news/rss.xml`, `mistral.ai/news/rss.xml`) with verified HTTP 200 mirrors (`Anthropic News` 75 items, `Anthropic Research` 71 items, `Mistral` 101 items).
+- **Live collector smoke (all 9 RSS feeds + HN):** passed (`raw=2524`, `source_errors={}`)
+- **Per-category quotas (`apply_category_quotas`):** `ruff check`/`format`/`mypy --strict` passed; `pytest -v` passed (**`51 passed, 2 skipped`**, **`96.99%` coverage**, `collector.py` `93%`); live smoke `SourceCollector(max_items=60)` returned `raw=2529 selected=22 errors={}` (`hn: 8`, `blog: 4`, `arxiv: 10` = `cs.AI: 5` + `cs.CL: 5`).
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]
