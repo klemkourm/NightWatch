@@ -84,6 +84,30 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - **Live collector smoke (all 9 RSS feeds + HN):** passed (`raw=2524`, `source_errors={}`)
 - **Per-category quotas (`apply_category_quotas`):** `ruff check`/`format`/`mypy --strict` passed; `pytest -v` passed (**`51 passed, 2 skipped`**, **`96.99%` coverage**, `collector.py` `93%`); live smoke `SourceCollector(max_items=60)` returned `raw=2529 selected=22 errors={}` (`hn: 8`, `blog: 4`, `arxiv: 10` = `cs.AI: 5` + `cs.CL: 5`).
 
+### Step 3.1.1 — Versioned Prompt Preset Registry (`worker/src/prompts/registry.py`)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (24 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 23 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`54 passed, 2 skipped` live Supabase checks, **`97.10%` coverage** on `src/`, `prompts/registry.py` `100%`)
+
+### Step 3.1.2 — Agent 1 Signal Filter (`worker/src/agents/signal_filter.py`)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (27 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 26 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`57 passed, 2 skipped` live Supabase checks, **`97.19%` coverage** on `src/`, `signal_filter.py` `100%`)
+
+### Step 3.1.3 — Agent 2 Multilingual Scriptwriter (`worker/src/agents/scriptwriter.py`)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (29 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 28 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`60 passed, 2 skipped` live Supabase checks, **`97.26%` coverage** on `src/`, `scriptwriter.py` `100%`)
+
+### Step 3.1.4 — Agent 3 Multilingual Technical Deep Diver (`worker/src/agents/deep_diver.py`)
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (31 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 30 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` → passed (`63 passed, 2 skipped` live Supabase checks, **`97.36%` coverage** on `src/`, `deep_diver.py` `100%`)
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]

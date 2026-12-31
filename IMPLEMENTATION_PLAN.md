@@ -134,10 +134,10 @@ LIVE_ACTIVE
   * \[x\] 2.1.1 Implement `worker/src/config.py` (Pydantic Settings for Supabase, Node ID `m5`/`m4`/`cloud`, local `vllm-mlx` base URL, Cloud API keys, model preset registry). *(Also added `worker/.env.example` per ADR-011.)*
   * \[x\] 2.1.2 Implement `worker/src/storage.py` defining `AudioStorage` protocol + `SupabaseAudioStorage` implementation (`upload_mp3`, `get_playback_url`). *(Verified live against local Supabase `brief-audio` bucket.)*
   * \[x\] 2.1.3 Implement `worker/src/schemas.py` (Pydantic v2 models for raw articles, `SignalSelectionOutput`, `OralScriptOutput`, `DeepDiveOutput`, `RunProvenance`).
-* **\[x\] Step 2.2 — OpenAI-Compatible LLM & TTS Clients** (`PR #__`)
+* **\[x\] Step 2.2 — OpenAI-Compatible LLM & TTS Clients** (`PR #9`)
   * \[x\] 2.2.1 Implement `worker/src/clients/llm_client.py`: wraps OpenAI-compatible `/v1/chat/completions` (targeting local `vllm-mlx` or cloud endpoint), enforces structured JSON output (`response_format` JSON schema) with automatic 1-retry repair on malformed local JSON, handles thinking-mode models (e.g., Qwen3.5 `enable_thinking: false` / `<think>` stripping on strict-JSON stages), and captures latency + prompt/completion token counts.
   * \[x\] 2.2.2 Implement `worker/src/clients/tts_client.py`: wraps OpenAI-compatible `/v1/audio/speech` (`response_format="mp3"` or `wav`→`mp3` via `ffmpeg`/`pydub`), handles automatic sentence-boundary chunking if script exceeds `vllm-mlx`'s 4096-character default cap, and measures exact audio duration via `mutagen`.
-* **\[x\] Step 2.3 — Source Collector & Extractor** (`PR #__`)
+* **\[x\] Step 2.3 — Source Collector & Extractor** (`PR #10`)
   * \[x\] 2.3.1 Implement `worker/src/collector.py`:
     * Feeds: HackerNews API (AI keyword filter), official RSS (OpenAI, Anthropic, Google DeepMind, Hugging Face, Mistral), ArXiv `cs.AI`/`cs.CL` RSS, Simon Willison RSS.
     * Filter to last 36h, max 60 items, URL normalization (strip `utm_*`/tracking params) & exact deduplication.
@@ -150,11 +150,11 @@ LIVE_ACTIVE
 
 **Goal:** End-to-end runnable batch pipeline producing EN + FR audio briefs with pre-made deep-dives and complete provenance tracking.
 
-* **\[ \] Step 3.1 — Versioned Prompt Presets & Agents** (`PR #__`)
-  * \[ \] 3.1.1 Create `worker/src/prompts/registry.py` storing versioned prompt presets (`v1_concise_tech`, `v1_analytical_tech`) referenced by `prompt_preset_id` from DB (no raw prompt editing on mobile).
-  * \[ \] 3.1.2 Implement `worker/src/agents/signal_filter.py` (Agent 1 — Language-Agnostic): clusters duplicates, strips clickbait/marketing, assigns `sub_theme` and `impact_score` (1–10), outputs Top 5–6 topics.
-  * \[ \] 3.1.3 Implement `worker/src/agents/scriptwriter.py` (Agent 2 — Multilingual `en`/`fr`): writes oral-ready scripts (120–160 words/topic, zero markdown/URLs, short sentences, intro on topic 1, natural transitions on 2–N; FR prompt explicitly guides pronunciation/handling of English AI terms).
-  * \[ \] 3.1.4 Implement `worker/src/agents/deep_diver.py` (Agent 3 — Multilingual `en`/`fr`): writes 280–350 word technical breakdown expanding beyond `script_text` without repetition (architecture, metrics, caveats, practical impact).
+* **\[x\] Step 3.1 — Versioned Prompt Presets & Agents** (`PR #__`)
+  * \[x\] 3.1.1 Create `worker/src/prompts/registry.py` storing versioned prompt presets (`v1_concise_tech`, `v1_analytical_tech`) referenced by `prompt_preset_id` from DB (no raw prompt editing on mobile).
+  * \[x\] 3.1.2 Implement `worker/src/agents/signal_filter.py` (Agent 1 — Language-Agnostic): clusters duplicates, strips clickbait/marketing, assigns `sub_theme` and `impact_score` (1–10), outputs Top 5–6 topics.
+  * \[x\] 3.1.3 Implement `worker/src/agents/scriptwriter.py` (Agent 2 — Multilingual `en`/`fr`): writes oral-ready scripts (120–160 words/topic, zero markdown/URLs, short sentences, intro on topic 1, natural transitions on 2–N; FR prompt explicitly guides pronunciation/handling of English AI terms).
+  * \[x\] 3.1.4 Implement `worker/src/agents/deep_diver.py` (Agent 3 — Multilingual `en`/`fr`): writes 280–350 word technical breakdown expanding beyond `script_text` without repetition (architecture, metrics, caveats, practical impact).
 * **\[ \] Step 3.2 — Pipeline Orchestrator & Provenance Recording** (`PR #__`)
   * \[ \] 3.2.1 Implement `worker/src/pipeline.py`: executes `collecting → filtering → scripting → tts → ready`, updating `pipeline_jobs.status` at every stage transition so the mobile UI can track progress live.
   * \[ \] 3.2.2 Implement conditional Deep-Dive generation: if `config.pregenerate_deep_dives == true`, generate & upload `deep_dive` `.mp3` for every topic during batch; if `false`, leave nullable for on-demand trigger.
