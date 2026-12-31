@@ -20,6 +20,7 @@ from typing import Any, Literal, Protocol, runtime_checkable
 
 import httpx
 
+from src.agents.deep_diver import run_deep_diver
 from src.agents.scriptwriter import run_scriptwriter
 from src.agents.signal_filter import run_signal_filter
 from src.clients.llm_client import OpenAICompatibleLLMClient
@@ -33,6 +34,7 @@ from src.config import (
 )
 from src.prompts.registry import resolve_prompt_preset
 from src.schemas import (
+    DeepDiveOutput,
     OralScriptOutput,
     RunProvenance,
     SelectedTopic,
@@ -446,6 +448,9 @@ class PipelineOrchestrator:
             stage_latencies_ms["collecting"] = int(round((time.perf_counter() - t0) * 1000))
             if not collection.articles:
                 raise PipelineError("Collection stage returned 0 articles from all sources")
+            full_text_by_url = {
+                article.source_url: article.full_text for article in collection.articles
+            }
 
             # Stage 2: filtering
             await self._transition_job(job_id, "filtering")
@@ -460,10 +465,11 @@ class PipelineOrchestrator:
             completion_tokens += filter_res.token_usage.completion_tokens
             selected_topics = sorted(filter_res.data.topics, key=lambda topic: topic.position)
 
-            # Stage 3: scripting
+            # Stage 3: scripting (+ conditional deep-dive script generation)
             await self._transition_job(job_id, "scripting")
             t0 = time.perf_counter()
             scripts: dict[tuple[int, LanguageCode], OralScriptOutput] = {}
+            deep_dives: dict[tuple[int, LanguageCode], DeepDiveOutput] = {}
             total_topics = len(selected_topics)
             for lang in self._config.enabled_languages:
                 prev_title: str | None = None
@@ -481,6 +487,19 @@ class PipelineOrchestrator:
                     completion_tokens += script_res.token_usage.completion_tokens
                     scripts[(topic.position, lang)] = script_res.data
                     prev_title = script_res.data.title
+
+                    if self._config.pregenerate_deep_dives:
+                        dd_res = await run_deep_diver(
+                            topic,
+                            language=lang,
+                            script_text=script_res.data.script_text,
+                            llm_client=self._llm,
+                            prompt_preset=prompt_preset,
+                            full_text=full_text_by_url.get(topic.source_url),
+                        )
+                        prompt_tokens += dd_res.token_usage.prompt_tokens
+                        completion_tokens += dd_res.token_usage.completion_tokens
+                        deep_dives[(topic.position, lang)] = dd_res.data
             stage_latencies_ms["scripting"] = int(round((time.perf_counter() - t0) * 1000))
 
             # Stage 4: tts + storage upload + DB persistence
@@ -503,14 +522,30 @@ class PipelineOrchestrator:
                     stored_audio_path = await self._storage.upload_mp3(
                         audio_path, tts_res.audio_bytes
                     )
+
+                    dd_script: str | None = None
+                    dd_audio_path: str | None = None
+                    dd_duration_sec: float | None = None
+                    dd_chunks = 0
+                    if self._config.pregenerate_deep_dives:
+                        dd_output = deep_dives[(topic.position, lang)]
+                        dd_script = dd_output.deep_dive_script
+                        dd_tts_res = await self._tts[lang].synthesize(dd_script)
+                        dd_raw_path = f"{date_prefix}/{brief_id}/{topic_id}/{lang}_deep_dive.mp3"
+                        dd_audio_path = await self._storage.upload_mp3(
+                            dd_raw_path, dd_tts_res.audio_bytes
+                        )
+                        dd_duration_sec = dd_tts_res.duration_sec
+                        dd_chunks = dd_tts_res.chunks
+
                     tts_prov = TTSProvenance(
                         language=lang,
                         provider=tts_res.provider,
                         model=tts_res.model,
                         voice=tts_res.voice,
                         duration_sec=tts_res.duration_sec,
-                        deep_dive_duration_sec=None,
-                        chunks=tts_res.chunks,
+                        deep_dive_duration_sec=dd_duration_sec,
+                        chunks=tts_res.chunks + dd_chunks,
                     )
                     localization_records.append(
                         TopicLocalizationRecord(
@@ -520,9 +555,9 @@ class PipelineOrchestrator:
                             script_text=oral.script_text,
                             audio_path=stored_audio_path,
                             duration_sec=tts_res.duration_sec,
-                            deep_dive_script=None,
-                            deep_dive_audio_path=None,
-                            deep_dive_duration_sec=None,
+                            deep_dive_script=dd_script,
+                            deep_dive_audio_path=dd_audio_path,
+                            deep_dive_duration_sec=dd_duration_sec,
                             tts_provenance=tts_prov.model_dump(mode="json"),
                         )
                     )
