@@ -6,9 +6,17 @@
 
 ---
 
-## 1. Current Implemented Flows (Phase 0 – Phase 3 Step 3.2 Complete)
+## 1. Current Implemented Flows (Phase 0 – Phase 3 Complete)
 
-Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, all Phase 2 Python worker building blocks, versioned prompt presets, Agents 1–3, and the end-to-end `PipelineOrchestrator` + `SupabasePipelineRepository` are implemented through Step 3.2.
+Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, all Phase 2 Python worker building blocks, versioned prompt presets, Agents 1–3, `PipelineOrchestrator`, CLI (`run-once`), Mac polling daemon (`launchd` + `caffeinate`), and GitHub Actions scheduler/cloud fallback are implemented through Step 3.3.
+
+### Flow C-12 — Worker CLI (`run-once`), Mac Polling Daemon & Cloud Fallback
+- **Entry point (CLI):** `uv run --directory worker python -m src.cli run-once --config <preset> --lang en,fr [--output-dir ./tmp_run]` (`worker/src/cli.py`)
+- **Entry point (Mac Daemon):** `launchd` (`worker/scripts/com.nightwatch.worker.plist.template` via `caffeinate -i`) runs `python -m src.daemon --poll-interval 15 --heartbeat-interval 60` (`worker/src/daemon.py`)
+- **Entry point (Scheduler/Fallback):** `.github/workflows/daily_scheduler_and_fallback.yml` (`0 4 * * *` UTC inserts queued `daily_brief` with `target_node='any_local'`; `15 4 * * *` UTC promotes unclaimed jobs >15 min old to `target_node='cloud'` and executes `python -m src.daemon --once`; manual `workflow_dispatch` runs `cli.py run-once --config cloud_benchmark`).
+- **Chain:** `claim_next_job()` (`POST /rest/v1/rpc/claim_pipeline_job`) → `config_from_snapshot()` → `build_orchestrator()` (`SupabasePipelineRepository` + `SupabaseAudioStorage`, or `LocalDisk*` when `--output-dir` set) → `PipelineOrchestrator.run()` with concurrent `_heartbeat_loop()` (`PATCH heartbeat_at` every 60s).
+- **State mutated:** `pipeline_jobs`, `briefs`, `topics`, `topic_localizations`, `brief-audio` Storage (or local JSON/MP3 files in `--output-dir` dry-run mode).
+- **Failure behavior:** `SIGTERM`/`SIGINT` triggers `request_stop()` so the daemon finishes any in-flight job before exiting cleanly; transient heartbeat errors log warnings without aborting the run; CLI errors print to `stderr` and exit with code `1`.
 
 ### Flow C-11 — Batch Pipeline Orchestrator (`PipelineOrchestrator`)
 - **Entry point:** Worker CLI/daemon (Step 3.3) or E2E tests call `PipelineOrchestrator.run(job_id=..., job_type=..., brief_date=..., force=...)` (`worker/src/pipeline.py`)

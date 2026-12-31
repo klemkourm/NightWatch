@@ -118,6 +118,19 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_ci` → passed
 - `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed (`100%` coverage)
 
+### Step 3.3 — Worker CLI, Mac Polling Daemon, `launchd` Template & Cloud Fallback Workflow
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (37 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 36 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` (offline CI) → passed (**`75 passed, 3 skipped`**, **`94.70%` coverage** on `src/`, `cli.py` `94%`, `daemon.py` `79%`)
+- `uv run --offline --no-sync --directory worker python -m src.cli run-once --help` → passed
+- `uv run --offline --no-sync --directory worker python -m src.daemon --help` → passed
+- `plutil -lint worker/scripts/com.nightwatch.worker.plist.template` → `OK`
+- `ruby -ryaml -e "YAML.load_file('.github/workflows/daily_scheduler_and_fallback.yml')"` → `YAML OK`
+- `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_ci` → passed
+- `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed (`100%` coverage)
+- **Not tested live in Step 3.3 (ADR-011 callout):** live `vllm-mlx` run via `cli.py run-once`, live Supabase daemon polling loop (no Docker/Podman or `SUPABASE_*` env vars on this Mac), and live GitHub Actions Cloud fallback (requires GitHub Cloud API secrets).
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]
