@@ -4,46 +4,45 @@
 
 ## 1. Status Overview
 
-- **Active Phase:** Phase 3 — Python Worker: Multi-Agent Pipeline, Multilingual TTS & Daemon/Fallback (Steps 3.1–3.2 complete; `step.3.2` ready for PR)
-- **Active Branch:** `step.3.2` (branched from `dev` at `add8963`)
-- **Last Completed Merge on `dev`:** `add8963` (`step.3.1`) — versioned prompt presets & Agents 1–3 (`registry.py`, `signal_filter.py`, `scriptwriter.py`, `deep_diver.py`)
+- **Active Phase:** Phase 3 — Complete (Step 3.3 implemented on `step.3.3`, ready for PR → `dev`, then `dev` → `main`)
+- **Active Branch:** `step.3.3` (branched from `dev` at `45a8774`)
+- **Last Completed Merge on `dev`:** PR #13 (`step.3.2`) — `PipelineOrchestrator`, conditional deep dives, provenance, `AGENTS.md`
 - **Last Completed Merge on `main`:** `37694ea` — Phase 2 complete
 
 ## 2. Completed Steps
 
-- **Phase 0 (`PR #1`–`PR #4`):** Monorepo skeleton, Python (`uv`/`ruff`/`mypy --strict`/`pytest` ≥80% cov) & Expo SDK 58+ TypeScript toolchains, GitHub Actions CI, governance docs, and `worker/scripts/smoke_local_mlx.py` (verified live on Mac M4 24GB with `vllm-mlx 0.7.0`, Kokoro EN, Chatterbox FR; ADR-009).
-- **Phase 1 (`PR #5`–`PR #6`):** `001_initial_schema.sql`, `002_rpc_and_rls.sql` (`claim_pipeline_job` RPC, strict RLS, private `brief-audio` bucket), `seed.sql`, `supabase/config.jsonc`, `supabase/README.md`, and live Block B verified on local Supabase Postgres 17.12.
-- **Phase 2 (`PR #8`–`PR #10`):** `config.py`, `.env.example`, `storage.py`, `schemas.py`, `llm_client.py`, `tts_client.py`, `collector.py` (9 live-verified RSS/Atom feeds + HN, per-category quotas, `trafilatura`), ADR-011, and ADR-012.
-- **Step 3.1 (`add8963`):** `worker/src/prompts/registry.py` (`v1_concise_tech`, `v1_analytical_tech`) and Agents 1–3 (`signal_filter.py`, `scriptwriter.py`, `deep_diver.py`).
-- **Step 3.2 — Pipeline Orchestrator & Provenance Recording (current branch `step.3.2`, awaiting PR):**
-  - **Governance:** Added repo-root `AGENTS.md` enforcing live runtime verification gates, multi-dev reproducibility, sub-step commit granularity, and PR summary discipline.
-  - **3.2.1:** Implemented `PipelineOrchestrator` and `SupabasePipelineRepository` (`worker/src/pipeline.py`) executing `collecting → filtering → scripting → tts → ready` with `pipeline_jobs.status` + `heartbeat_at` updates and `status='failed'` rollback.
-  - **3.2.2:** Wired conditional deep-dive generation (`pregenerate_deep_dives=True` generates & uploads `deep_dive` `.mp3`; `False` leaves nullable).
-  - **3.2.3:** Persisted full `run_provenance` & `tts_provenance` JSONB, enforced `daily_brief` idempotency (`manual_brief` / `force=True` bypass), and added `worker/tests/test_pipeline_e2e.py` (20-article fixture E2E + live local Supabase DB & `brief-audio` persistence test).
+- **Phase 0 (`PR #1`–`PR #4`):** Monorepo skeleton, Python/Expo toolchains, GitHub Actions CI, governance docs, `smoke_local_mlx.py` (live-verified on M4 with `vllm-mlx 0.7.0`, Kokoro EN, Chatterbox FR; ADR-009).
+- **Phase 1 (`PR #5`–`PR #6`):** `001_initial_schema.sql`, `002_rpc_and_rls.sql` (`claim_pipeline_job` RPC, strict RLS, private `brief-audio` bucket), `seed.sql`, `supabase/config.jsonc`, `supabase/README.md`, live Block B verified.
+- **Phase 2 (`PR #8`–`PR #10`):** `config.py`, `.env.example`, `storage.py`, `schemas.py`, `clients/llm_client.py`, `clients/tts_client.py` (`mutagen`, `ffmpeg`), `collector.py` (`trafilatura`, 9 live-verified RSS/Atom feeds incl. mirrors, per-category quotas).
+- **Steps 3.1–3.2 (`PR #11`, `PR #13`):** `prompts/registry.py`, Agents 1–3 (`signal_filter.py`, `scriptwriter.py`, `deep_diver.py`), `pipeline.py` (`PipelineOrchestrator`, `SupabasePipelineRepository`, conditional deep dives, idempotency, provenance), `AGENTS.md`, `test_pipeline_e2e.py`.
+- **Step 3.3 — Mac Daemon, CLI & Cloud Fallback (current branch `step.3.3`, awaiting PR):**
+  - **3.3.1:** `worker/src/cli.py` (`run-once --config <name> --lang en,fr`, local-disk dry-run `--output-dir` writing `topics.json`/`localizations.json`/`provenance.json`/MP3s, `build_orchestrator()`) + `worker/tests/test_cli.py`.
+  - **3.3.2:** `worker/src/daemon.py` (polls `claim_pipeline_job` every 15s, periodic `heartbeat_at` updates, graceful SIGTERM/SIGINT, `config_from_snapshot()`, `--once` mode), `worker/scripts/com.nightwatch.worker.plist.template` (`caffeinate -i`, validated with `plutil -lint`), + `worker/tests/test_daemon.py`.
+  - **3.3.3:** `.github/workflows/daily_scheduler_and_fallback.yml` (`actions/checkout@v6` per ADR-007; `0 4 * * *` UTC enqueue `daily_brief` `any_local`; `15 4 * * *` UTC promote stale queued >15m to `cloud` & run `daemon --once`; manual `workflow_dispatch` for `cloud_benchmark`).
 
 ## 3. Not Yet Implemented
 
-- `worker/src/cli.py`, `worker/src/daemon.py` (+ macOS `launchd` plist), and `.github/workflows/daily_scheduler_and_fallback.yml` — **Step 3.3**.
-- Deno Edge Functions (`mint-live-token`, `send-topic-link`, `request-deep-dive`) (Phase 4).
-- Expo app screens, Supabase client, `expo-audio` playback controller, `audioSessionMachine.ts`, and Gemini Live transport (Phases 5–7).
+- Deno Edge Functions: `mint-live-token`, `send-topic-link`, `request-deep-dive` (Phase 4).
+- Expo app shell, Auth, `expo-audio` playback controller, `PlayerScreen`, `audioSessionMachine.ts`, Dive Deeper, Gemini Live client, Dev Settings, Realtime monitor, provenance drawer (Phases 5–7).
 
 ## 4. Active Architectural Constraints
 
-- **OpenAI-compatible worker boundary:** Worker calls `/v1/chat/completions` and `/v1/audio/speech` over HTTP only — never MLX-specific bindings (ADR-001).
-- **`vllm-mlx` 0.7.0 TTS contract:** Send query params + JSON body to `/v1/audio/speech` and transcode `RIFF/WAVE` responses to MP3 via `ffmpeg` when needed; local `vllm-mlx` venv pins `misaki[en]`, `espeakng-loader`, `torch<2.10` (ADR-009).
-- **Zero inbound Mac traffic:** Local nodes bind `vllm-mlx` to `127.0.0.1` and pull jobs atomically via Postgres `FOR UPDATE SKIP LOCKED` (`claim_pipeline_job`); GitHub Actions runs cloud fallback with the same worker (ADR-002).
-- **Storage abstraction:** Audio `.mp3` storage goes through `worker/src/storage.py` (`AudioStorage` protocol; Supabase Storage `brief-audio` now, Cloudflare R2 swappable later) (ADR-003).
-- **Gemini Live security:** Ephemeral tokens (`uses: 1`) minted server-side via `mint-live-token` on `v1beta` with `liveConnectConstraints`; master API key never exposed; fresh token on every reconnect (ADR-004).
-- **Deterministic mobile audio state machine:** Playback, Dive Deeper, and Live Agent handoffs must be governed by `mobile/src/services/audioSessionMachine.ts` (ADR-005).
-- **No raw prompt editing on mobile:** Dev Settings exposes versioned `prompt_preset_id` dropdowns and toggles only (ADR-006).
-- **CI, live gates & commit discipline:** Zero paid API calls in CI; ≥80% coverage on `worker/src/` & `mobile/src/services/`; `AGENTS.md` enforces live runtime smoke checks (ADR-011), sub-step commits (ADR-012), and PR feature listings (ADR-010).
+- **OpenAI-compatible worker boundary:** HTTP `/v1/chat/completions` & `/v1/audio/speech` only — never MLX bindings (ADR-001).
+- **`vllm-mlx` 0.7.0 TTS contract:** Query params + JSON body, detect `RIFF/WAVE`, transcode via `ffmpeg` (ADR-009).
+- **Zero inbound Mac traffic:** `launchd` + `caffeinate -i` daemon pulls via `claim_pipeline_job` (`FOR UPDATE SKIP LOCKED`); GitHub Actions runs cloud fallback with the same worker (ADR-002).
+- **Storage abstraction:** `AudioStorage` protocol in `worker/src/storage.py` (ADR-003).
+- **Gemini Live security:** Server-minted `uses: 1` ephemeral tokens on `v1beta` with `liveConnectConstraints` (ADR-004).
+- **Deterministic mobile audio state machine:** `mobile/src/services/audioSessionMachine.ts` (ADR-005).
+- **No raw prompt editing on mobile:** Versioned `prompt_preset_id` dropdowns only (ADR-006).
+- **CI & workflow rules:** `actions/checkout@v6` (ADR-007); lockfile updates (ADR-008); PR feature listing (ADR-010); live verification gates (ADR-011); sub-step commits (ADR-012).
 
 ## 5. Known Gaps / Environment Notes
 
-- `npm --prefix mobile install` reports peer warning (`jest-watch-typeahead@3.0.1` expects `jest@^30.0.0`, project pins `jest@^29.7.0`); non-blocking.
-- `deno` CLI is not yet installed on this Mac (needed starting in Phase 4).
+- `npm --prefix mobile install` reports peer warning (`jest-watch-typeahead@3.0.1` vs `jest@^29.7.0`); non-blocking.
+- `deno` CLI not yet installed on this Mac (needed Phase 4).
+- Live tests NOT run on this Mac for `step.3.3`: live Supabase daemon claim loop (no Docker/Podman or `SUPABASE_*`), live `vllm-mlx` server via `cli.py run-once`, and live GitHub Actions cloud fallback (requires Cloud API secrets).
 
 ## 6. Exact Next Step
 
-- Push `step.3.2` and open PR `step.3.2` → `dev` (with **Implemented Features** section per ADR-010).
-- Branch `step.3.3` off `dev` to implement **Phase 3, Step 3.3** (`worker/src/cli.py`, `worker/src/daemon.py`, `launchd` plist, and `.github/workflows/daily_scheduler_and_fallback.yml`).
+- Push `step.3.3`, open & merge PR `step.3.3` → `dev`, verify Block C live on Mac with `vllm-mlx` + local Supabase, then merge `dev` → `main` to close **Phase 3**.
+- Branch `step.4.1` off `dev` to implement **Phase 4, Step 4.1** (`supabase/functions/mint-live-token/index.ts`).

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  NightWatch Mac Worker Daemon launchd Template (Phase 3, Step 3.3.2)
+
+  Setup:
+    1. Copy to ~/Library/LaunchAgents/com.nightwatch.worker.plist
+    2. Replace __REPO_ROOT__, __UV_BIN__, and __HOME__ with your machine paths
+       (`which uv` and `pwd`).
+    3. Ensure worker/.env exists with SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+       NODE_ID (m4 or m5), and LOCAL_MLX_BASE_URL.
+    4. Load: launchctl load ~/Library/LaunchAgents/com.nightwatch.worker.plist
+    5. Logs: tail -f /tmp/nightwatch-worker.out.log /tmp/nightwatch-worker.err.log
+
+  Uses `caffeinate -i` so the Mac stays awake while the daemon polls and runs
+  local vllm-mlx inference/TTS without accepting any inbound network traffic.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.nightwatch.worker</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/caffeinate</string>
+        <string>-i</string>
+        <string>__UV_BIN__</string>
+        <string>run</string>
+        <string>--directory</string>
+        <string>__REPO_ROOT__/worker</string>
+        <string>python</string>
+        <string>-m</string>
+        <string>src.daemon</string>
+        <string>--poll-interval</string>
+        <string>15</string>
+        <string>--heartbeat-interval</string>
+        <string>60</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>__REPO_ROOT__/worker</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HOME</key>
+        <string>__HOME__</string>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/nightwatch-worker.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/nightwatch-worker.err.log</string>
+</dict>
+</plist>

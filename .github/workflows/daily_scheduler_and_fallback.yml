@@ -1,0 +1,124 @@
+name: Daily Scheduler & Cloud Fallback
+
+on:
+  schedule:
+    # 04:00 UTC: enqueue daily brief for local Mac nodes (target_node='any_local')
+    - cron: "0 4 * * *"
+    # 04:15 UTC: if still queued after 15 min, claim and run on Cloud fallback
+    - cron: "15 4 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Workflow action to run"
+        required: true
+        default: "cloud_run"
+        type: choice
+        options:
+          - cloud_run
+          - enqueue_daily
+          - fallback_check
+      config:
+        description: "Cloud preset for manual cloud_run"
+        required: true
+        default: "cloud_benchmark"
+        type: choice
+        options:
+          - cloud_benchmark
+      languages:
+        description: "Comma-separated languages (en,fr)"
+        required: false
+        default: "en,fr"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightwatch-daily-scheduler
+  cancel-in-progress: false
+
+jobs:
+  enqueue-daily-job:
+    name: Enqueue daily_brief job (target_node=any_local)
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 4 * * *') ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'enqueue_daily')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Insert queued daily_brief into Supabase pipeline_jobs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY secret." >&2
+            exit 1
+          fi
+          curl -sfS -X POST "${SUPABASE_URL%/}/rest/v1/pipeline_jobs" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: return=representation" \
+            -d '{"job_type":"daily_brief","status":"queued","target_node":"any_local","config_snapshot":{}}'
+
+  cloud-fallback-or-dispatch:
+    name: Cloud Fallback / Manual Cloud Run
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '15 4 * * *') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (inputs.mode == 'fallback_check' || inputs.mode == 'cloud_run'))
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      NODE_ID: cloud
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install ffmpeg for MP3 stitching/transcoding
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install worker dependencies from lockfile
+        run: uv sync --frozen
+
+      - name: Promote unclaimed queued jobs (>15m) and run worker once (fallback)
+        if: >-
+          (github.event_name == 'schedule' && github.event.schedule == '15 4 * * *') ||
+          (github.event_name == 'workflow_dispatch' && inputs.mode == 'fallback_check')
+        run: |
+          set -euo pipefail
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY secret." >&2
+            exit 1
+          fi
+          CUTOFF="$(date -u -d '15 minutes ago' '+%Y-%m-%dT%H:%M:%SZ')"
+          # Re-target queued any_local jobs older than 15 minutes to cloud so
+          # claim_pipeline_job('cloud', ['cloud']) claims them atomically (ADR-002).
+          curl -sfS -X PATCH \
+            "${SUPABASE_URL%/}/rest/v1/pipeline_jobs?status=eq.queued&target_node=eq.any_local&created_at=lt.${CUTOFF}" \
+            -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{"target_node":"cloud"}' >/dev/null
+          # Execute at most one claimable cloud job (exits cleanly if none queued).
+          uv run python -m src.daemon --once
+
+      - name: Execute manual cloud benchmark run
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'cloud_run'
+        run: |
+          set -euo pipefail
+          uv run python -m src.cli run-once \
+            --config "${{ inputs.config }}" \
+            --lang "${{ inputs.languages }}" \
+            --job-type manual_brief
