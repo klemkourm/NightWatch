@@ -108,6 +108,16 @@ Expand each section as its Phase lands. Every PR must reference which checks bel
 - `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 30 source files)
 - `uv run --offline --no-sync --directory worker pytest -v` → passed (`63 passed, 2 skipped` live Supabase checks, **`97.36%` coverage** on `src/`, `deep_diver.py` `100%`)
 
+### Step 3.2 — Pipeline Orchestrator, Conditional Deep Dives, Provenance & Idempotency (`worker/src/pipeline.py`)
+- Added repo-root `AGENTS.md` codifying live runtime verification gates (`ADR-011`), multi-dev reproducibility (`ADR-008`), sub-step commit granularity (`ADR-012`), and PR feature listings (`ADR-010`).
+- `uv run --offline --no-sync --directory worker ruff check src tests scripts` → passed
+- `uv run --offline --no-sync --directory worker ruff format --check src tests scripts` → passed (33 files)
+- `uv run --offline --no-sync --directory worker mypy` → passed (`strict = true`, 32 source files)
+- `uv run --offline --no-sync --directory worker pytest -v` (offline CI) → passed (`68 passed, 3 skipped`, **`96.99%` coverage** on `src/`, `pipeline.py` `95%`)
+- `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_SERVICE_ROLE_KEY=<local_demo_key> uv run --offline --no-sync --directory worker pytest -v` (live local Supabase) → passed (**`71 passed, 0 skipped`**, **`96.99%` coverage**, including live `briefs`/`topics`/`topic_localizations`/`pipeline_jobs` persistence + `brief-audio` MP3 upload & cleanup)
+- `uv run --offline --no-sync --directory worker python scripts/smoke_local_mlx.py --mock --output-dir /tmp/smoke_ci` → passed
+- `npm --prefix mobile run lint && npm --prefix mobile run typecheck && npm --prefix mobile run test:ci` → passed (`100%` coverage)
+
 ---
 
 ## Block A — Local Mac Inference (`vllm-mlx`) [Phase 0]

@@ -6,9 +6,15 @@
 
 ---
 
-## 1. Current Implemented Flows (Phase 0 – Phase 3 Step 3.1 Complete)
+## 1. Current Implemented Flows (Phase 0 – Phase 3 Step 3.2 Complete)
 
-Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, all Phase 2 Python worker building blocks, versioned prompt presets, and all three pipeline agents (Signal Filter, Scriptwriter, Deep Diver) are implemented through Step 3.1.
+Repository CI, local Mac inference smoke tooling, the Supabase database/RLS/Storage control plane, all Phase 2 Python worker building blocks, versioned prompt presets, Agents 1–3, and the end-to-end `PipelineOrchestrator` + `SupabasePipelineRepository` are implemented through Step 3.2.
+
+### Flow C-11 — Batch Pipeline Orchestrator (`PipelineOrchestrator`)
+- **Entry point:** Worker CLI/daemon (Step 3.3) or E2E tests call `PipelineOrchestrator.run(job_id=..., job_type=..., brief_date=..., force=...)` (`worker/src/pipeline.py`)
+- **Chain:** Checks `SupabasePipelineRepository.find_ready_brief_for_date()` for `daily_brief` idempotency (skipped if `manual_brief` or `force=True`) → transitions `pipeline_jobs.status` + `heartbeat_at` through `collecting` (`SourceCollector.collect()`) → `filtering` (`run_signal_filter()`) → `scripting` (`run_scriptwriter()` per topic/language + conditional `run_deep_diver()` when `pregenerate_deep_dives=True`) → `tts` (`create_brief()`, `insert_topics()`, `OpenAICompatibleTTSClient.synthesize()` + `AudioStorage.upload_mp3()` for main & optional deep-dive MP3s, `insert_topic_localizations()`) → `ready` (`update_brief()` with full `RunProvenance` JSONB + `update_job_status(..., "ready", brief_id=...)`).
+- **State mutated:** `pipeline_jobs` (`status`, `heartbeat_at`, `brief_id`, `error_message`), `briefs` (`status`, `run_provenance`), `topics`, `topic_localizations` (`audio_path`, `duration_sec`, nullable `deep_dive_*`, `tts_provenance`), and `brief-audio` Storage `.mp3` objects.
+- **Failure behavior:** Empty collection raises `PipelineError`; any unhandled exception marks `briefs.status='failed'` (if already created) and `pipeline_jobs.status='failed'` with truncated `error_message` before re-raising.
 
 ### Flow C-10 — Agent 3 Multilingual Technical Deep Diver (`run_deep_diver`)
 - **Entry point:** Pipeline deep-dive stage (Step 3.2) or on-demand trigger calls `run_deep_diver(topic, language=..., script_text=..., llm_client=..., prompt_preset=...)` (`worker/src/agents/deep_diver.py`)
