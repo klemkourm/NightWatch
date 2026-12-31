@@ -441,6 +441,20 @@ class PipelineOrchestrator:
             )
 
         try:
+            # Idempotency: skip scheduled daily_brief if today's brief is already ready
+            if job_type == "daily_brief" and not force:
+                existing_brief_id = await self._repo.find_ready_brief_for_date(
+                    target_date, theme=theme
+                )
+                if existing_brief_id is not None:
+                    await self._transition_job(job_id, "ready", brief_id=existing_brief_id)
+                    return PipelineRunResult(
+                        brief_id=existing_brief_id,
+                        brief_date=target_date,
+                        status="ready",
+                        skipped=True,
+                    )
+
             # Stage 1: collecting
             await self._transition_job(job_id, "collecting")
             t0 = time.perf_counter()
